@@ -27,9 +27,12 @@ main{width:min(1450px,100%);margin:auto}
 @media(max-width:900px){body{padding:12px 10px 28px}header{min-height:58px;margin-bottom:12px}header h1{font-size:21px}.back{min-height:40px;padding:0 12px;font-size:13px}}
 @media(max-width:680px){.menu{grid-template-columns:1fr}.tile{grid-template-columns:62px 1fr 22px;padding:16px 15px 16px 20px}.tile .symbol{width:48px;height:48px}.tile svg{width:40px;height:40px}.tile h2{font-size:18px}}
 .drawing-link{display:block;text-decoration:none;color:inherit}.drawing-link:hover .tile{background:#edf5ff;border-color:#b8d4ef}.folders{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,180px));gap:18px}.folder{display:flex;flex-direction:column;align-items:center;gap:12px;padding:22px 12px;border:1px solid transparent;border-radius:12px;background:transparent;color:var(--text);font:inherit;cursor:pointer}.folder svg{width:96px;height:80px;filter:drop-shadow(0 3px 3px #0002)}.folder:hover,.folder:focus-visible{background:#e5effb;border-color:#b8d4ef}.folder strong{font-size:17px}#detail{padding-top:8px}button.back{cursor:pointer}@media(max-width:480px){.folders{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}</style>
+<style>
+.folder-toolbar{display:flex;gap:8px;align-items:center}.folder-toolbar button{cursor:pointer}#editlock[aria-pressed=true]{background:#e8f4e9;color:#215b32}#info{min-height:24px}#detail{background:white;border:1px solid #d5deea;border-radius:12px;padding:20px;margin-top:18px}.file-list{list-style:none;margin:16px 0;padding:0;display:grid;gap:10px}.file-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid var(--line);border-radius:9px;flex-wrap:wrap}.file-row button{cursor:pointer}.file-name{font-weight:700;overflow-wrap:anywhere}.file-meta{color:var(--muted);font-size:13px}.file-actions{display:flex;align-items:center;gap:10px}form[hidden],section[hidden],button[hidden]{display:none!important}
+</style>
 </head>
 <body>
-<header><h1>Seřizovací listy</h1><a class="back" href="technologie.html">← ZPĚT</a></header><main><p class="intro">Vyberte složku stroje.</p><section id="folders" class="folders" aria-label="Složky strojů"></section><section id="detail" hidden><button type="button" class="back" id="return">← Složky</button><h2 id="foldername"></h2><p class="intro">Složka je zatím prázdná.</p></section></main>
+<header><h1>Seřizovací listy</h1><div class="folder-toolbar"><button type="button" class="back" id="editlock" aria-label="Odemknout úpravy" aria-pressed="false" title="Odemknout úpravy">🔒</button><a class="back" href="technologie.html">← ZPĚT</a></div></header><main><p id="info" role="status"></p><p class="intro">Vyberte složku stroje.</p><section id="folders" class="folders" aria-label="Složky strojů"></section><section id="detail" hidden><button type="button" class="back" id="return">← Složky</button><h2 id="foldername"></h2><p id="folderhint" class="intro"></p><ul id="filelist" class="file-list"></ul><form id="upload" hidden><label for="files">Nahrát nebo nahradit seřizovací listy ve složce</label><input type="file" id="files" accept=".xls,.xlsx,.xlsm,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12" multiple><button class="back">Nahrát vybrané soubory</button></form></section></main>
 <script>
 const SUPABASE_URL="https://gmawlmsizglrnjmjegmx.supabase.co";
 const SUPABASE_KEY="sb_publishable_vR83XyBMZWGM5r7pf8GizA_AWRmgM9i";
@@ -118,20 +121,31 @@ const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
 
 
-async function nactiSlozky(){
+let currentFolder=null,editUnlocked=false,busy=false,currentFiles=[];
+const el=id=>document.getElementById(id);
+async function call(akce,parametry=null){
 const {par,verejnyKlic}=await nactiExistujiciKlic();
 const vyzva=await zavolejSchvalovani({akce:"vyzva",verejny_klic:verejnyKlic});
-const prikaz={akce:"seznam",metoda:"POST",cesta:"/functions/v1/technologie-slozky",parametry:{sekce:"serizovaci_listy"}};
+const prikaz={akce,metoda:"POST",cesta:"/functions/v1/serizovaci-listy-bezpecne",parametry};
 const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(prikaz)));
 const otisk=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
-const podpis=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},par.privateKey,new TextEncoder().encode(vyzva.vyzva+":technologie-slozky:v2:"+otisk));
-const {data,error}=await supabaseClient.functions.invoke("technologie-slozky",{body:{...prikaz,verejny_klic:verejnyKlic,vyzva_id:vyzva.vyzva_id,podpis:kodujBase64url(podpis)}});
-if(error||data?.overeno!==true||!Array.isArray(data.data))throw new Error("Nelze načíst složky.");
-const root=document.getElementById("folders");root.replaceChildren();
-for(const row of data.data){const button=document.createElement("button");button.type="button";button.className="folder";button.innerHTML='<svg viewBox="0 0 100 80" aria-hidden="true"><path d="M5 17Q5 11 11 11H36L47 23H89Q95 23 95 29V69H5Z" fill="#d9a334"/><rect x="5" y="28" width="90" height="46" rx="5" fill="#f5cd69"/></svg><strong></strong>';button.querySelector("strong").textContent=row.nazev;button.addEventListener("click",()=>{document.getElementById("foldername").textContent=row.nazev;root.hidden=true;root.style.display="none";document.getElementById("detail").hidden=false;});root.append(button);}
-if(!data.data.length)root.textContent="Žádné složky.";
+const podpis=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},par.privateKey,new TextEncoder().encode(vyzva.vyzva+":serizovaci-listy-bezpecne:v2:"+otisk));
+const {data,error}=await supabaseClient.functions.invoke("serizovaci-listy-bezpecne",{body:{...prikaz,verejny_klic:verejnyKlic,vyzva_id:vyzva.vyzva_id,podpis:kodujBase64url(podpis)}});
+if(error||data?.overeno!==true)throw new Error(data?.chyba||"Operace se nezdařila. Zkontrolujte přístup a připojení.");
+return data.data;
 }
-document.getElementById("return").addEventListener("click",()=>{document.getElementById("detail").hidden=true;document.getElementById("folders").hidden=false;document.getElementById("folders").style.display="";});supabaseClient.auth.onAuthStateChange(event=>{if(event==="SIGNED_OUT"){document.body.style.display="none";location.replace("login.html");}});
+function setEditLock(unlocked){editUnlocked=unlocked;const b=el("editlock");b.textContent=unlocked?"🔓":"🔒";b.setAttribute("aria-pressed",String(unlocked));b.title=unlocked?"Zamknout úpravy":"Odemknout úpravy";b.setAttribute("aria-label",b.title);el("upload").hidden=!unlocked||!currentFolder;if(!unlocked)el("files").value="";}
+async function run(fn){if(busy)return;busy=true;el("info").textContent="Načítám…";try{await fn();}catch(e){el("info").textContent=e.message||"Operace se nezdařila.";}finally{busy=false;}}
+function mimeFor(file){const ext=file.name.toLowerCase().split(".").pop();return ext==="xlsm"?"application/vnd.ms-excel.sheet.macroEnabled.12":ext==="xlsx"?"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":ext==="xls"?"application/vnd.ms-excel":"";}
+function base64(bytes){let binary="";for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(binary);}
+async function nactiSoubory(){const files=await call("soubory",{slozka:currentFolder});currentFiles=Array.isArray(files)?files:[];const list=el("filelist");list.replaceChildren();el("folderhint").textContent=currentFiles.length?"Seřizovací listy ve složce: "+currentFiles.length:"Složka je zatím prázdná.";for(const file of currentFiles){const li=document.createElement("li");li.className="file-row";const name=document.createElement("span");name.className="file-name";name.textContent=file.nazev;const meta=document.createElement("span");meta.className="file-meta";meta.textContent=file.velikost?Math.max(1,Math.round(file.velikost/1024))+" KB":"Excel";const button=document.createElement("button");button.type="button";button.className="back";button.textContent="Stáhnout";button.onclick=()=>run(()=>stahnout(file.nazev));const actions=document.createElement("div");actions.className="file-actions";actions.append(meta,button);li.append(name,actions);list.append(li);}}
+async function stahnout(nazev){const d=await call("stahnout",{slozka:currentFolder,nazev});if(!d?.base64)throw new Error("Soubor se nepodařilo načíst.");const blob=new Blob([Uint8Array.from(atob(d.base64),c=>c.charCodeAt(0))],{type:d.mime});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=d.nazev;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);el("info").textContent="Staženo: "+nazev;}
+async function otevriSlozku(nazev){currentFolder=nazev;el("folders").hidden=true;el("detail").hidden=false;el("foldername").textContent=nazev;el("filelist").replaceChildren();el("upload").hidden=!editUnlocked;await nactiSoubory();}
+async function nactiSlozky(){const rows=await call("seznam");if(!Array.isArray(rows))throw new Error("Nelze načíst složky.");const root=el("folders");root.replaceChildren();for(const row of rows){const button=document.createElement("button");button.type="button";button.className="folder";button.innerHTML='<svg viewBox="0 0 100 80" aria-hidden="true"><path d="M5 17Q5 11 11 11H36L47 23H89Q95 23 95 29V69H5Z" fill="#d9a334"/><rect x="5" y="28" width="90" height="46" rx="5" fill="#f5cd69"/></svg><strong></strong>';button.querySelector("strong").textContent=row.nazev;button.onclick=()=>run(()=>otevriSlozku(row.nazev));root.append(button);}if(!rows.length)root.textContent="Žádné složky.";}
+el("editlock").onclick=()=>{if(!busy)setEditLock(!editUnlocked);};
+el("return").onclick=()=>{currentFolder=null;setEditLock(false);el("detail").hidden=true;el("folders").hidden=false;el("info").textContent="";};
+el("upload").onsubmit=e=>{e.preventDefault();if(!editUnlocked||!currentFolder)return;run(async()=>{const files=[...el("files").files];if(!files.length)throw new Error("Vyberte soubory k nahrání.");const seen=new Set();let uploaded=0,skipped=0;const errors=[];for(const file of files){const mime=mimeFor(file);if(!mime||file.size>5242880){errors.push(file.name+": nepodporovaný typ nebo velikost nad 5 MB");continue;}if(seen.has(file.name)){errors.push(file.name+": soubor je vybraný vícekrát");continue;}seen.add(file.name);const exists=currentFiles.some(x=>x.nazev===file.name);if(exists&&!confirm("Nahradit soubor "+file.name+" ve složce "+currentFolder+"?")){skipped++;continue;}try{const bytes=new Uint8Array(await file.arrayBuffer());await call("nahrat",{slozka:currentFolder,nazev:file.name,mime,base64:base64(bytes),nahradit:exists});uploaded++;}catch(err){errors.push(file.name+": "+(err.message||"nahrání selhalo"));}}el("files").value="";await nactiSoubory();el("info").textContent="Nahráno "+uploaded+" souborů."+(skipped?" Přeskočeno "+skipped+".":"")+(errors.length?" Chyby: "+errors.join("; "):"");});};
+supabaseClient.auth.onAuthStateChange(event=>{if(event==="SIGNED_OUT"){document.body.style.display="none";location.replace("login.html");}});
 async function spustit(){
 try{
 const {data:prihlaseni,error:chybaPrihlaseni}=await supabaseClient.auth.getSession();
@@ -149,3 +163,4 @@ spustit();
 </script>
 </body>
 </html>
+
