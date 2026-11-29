@@ -278,7 +278,7 @@ const id=Number(new URLSearchParams(location.search).get("id"));
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let sklad=[],rezervace=[],detail=null,historiePodrobna=[];
 const stavEl=document.getElementById("stav"),pruvEl=document.getElementById("pruvodky"),histEl=document.getElementById("historie"),zprava=document.getElementById("zprava");
-async function rpc(name,args){const {data,error}=await supabaseClient.rpc(name,args);if(error)throw error;return data;}
+async function rpc(name,args={}){const {data,error}=await supabaseClient.auth.getSession();if(error||!data.session)throw Error("Přihlášení vypršelo.");return pridejPruvodkuBezpecne(data.session,{nazev:name,argumenty:args},"spravovane-rpc");}
 function identita(r){return [r.material,r.druh,r.rozmer,r.delka_mm,r.tavba].map(x=>String(x??"").trim().toLocaleUpperCase("cs")).join("|");}
 function format(k,v){if(v===null||v===undefined||v==="")return "—";if(k==="hodnota_skladu_kc")return Number(v).toLocaleString("cs-CZ",{minimumFractionDigits:2,maximumFractionDigits:2})+" Kč";if(k==="kg_zbyva")return Number(v).toLocaleString("cs-CZ",{maximumFractionDigits:2})+" kg";return String(v);}
 function zobrazStav(){

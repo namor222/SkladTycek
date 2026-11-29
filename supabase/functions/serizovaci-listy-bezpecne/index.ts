@@ -17,7 +17,8 @@ function nactiKlic(nazev: string, prefix: string): string | null {
     const raw = Deno.env.get(nazev);
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
-    const hodnoty = typeof parsed === "object" && parsed !== null ? Object.values(parsed) : [];
+    const hodnoty = typeof parsed === "object" && parsed !== null
+      ? Object.values(parsed) : [];
     for (const polozka of hodnoty) {
       if (typeof polozka === "string" && polozka.startsWith(prefix)) return polozka;
       if (typeof polozka === "object" && polozka !== null) {
@@ -50,20 +51,10 @@ function dekodujBase64url(value: string): Uint8Array | null {
   } catch { return null; }
 }
 
-const MIME: Record<string, string> = {
-  xls: "application/vnd.ms-excel",
-  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  xlsm: "application/vnd.ms-excel.sheet.macroEnabled.12",
-};
-const validMachine = (value: unknown): value is string =>
-  typeof value === "string" && /^[\p{L}\p{N} ._-]{1,150}$/u.test(value) && !value.includes("..");
-const validNumber = (value: unknown): value is string =>
-  typeof value === "string" && /^[0-9]{5}$/.test(value);
-
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (req.method !== "POST") return odpoved({ chyba: "Nepovolena metoda." }, 405);
-  if (req.headers.get("Origin") && req.headers.get("Origin") !== "https://interni.kovohladil.cz") {
+  if (req.headers.get("Origin") !== "https://interni.kovohladil.cz") {
     return odpoved({ chyba: "Nepovoleny puvod." }, 403);
   }
 
@@ -76,125 +67,119 @@ Deno.serve(async (req: Request) => {
     const secretKey = nactiKlic("SUPABASE_SECRET_KEYS", "sb_secret_");
     if (!url || !publishableKey || !secretKey) return odpoved({ chyba: "Chybi konfigurace serveru." }, 500);
 
-    const authClient = createClient(url, publishableKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const authClient = createClient(url, publishableKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
     const { data: authData, error: authError } = await authClient.auth.getUser(token);
     if (authError || !authData.user) return odpoved({ chyba: "Neplatne prihlaseni." }, 401);
     const userId = authData.user.id;
-    const admin = createClient(url, secretKey, { auth: { persistSession: false, autoRefreshToken: false } });
+
+    const admin = createClient(url, secretKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
     const { data: zamestnanec, error: chybaZamestnance } = await admin
       .from("uzivatele").select("user_id").eq("user_id", userId).maybeSingle();
     if (chybaZamestnance) return odpoved({ chyba: "Nelze overit zamestnance." }, 500);
     if (!zamestnanec) return odpoved({ chyba: "Ucet neni zamestnanec." }, 403);
 
     const body: unknown = await req.json();
-    if (!body || typeof body !== "object" || Array.isArray(body)) return odpoved({ chyba: "Neplatny pozadavek." }, 400);
-    const data = body as Record<string, unknown>;
-    const akce = data.akce;
-    const params = data.parametry;
-    const actions = ["seznam", "cisla", "soubor", "nahrat"];
-    if (data.metoda !== "POST" || data.cesta !== "/functions/v1/serizovaci-listy-bezpecne" ||
-      !actions.includes(String(akce))) return odpoved({ chyba: "Nepovolena operace." }, 403);
-    if (akce === "seznam" ? params !== null : !params || typeof params !== "object" || Array.isArray(params)) {
-      return odpoved({ chyba: "Neplatne parametry." }, 400);
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return odpoved({ chyba: "Neplatny pozadavek." }, 400);
     }
+    const data = body as Record<string, unknown>;
+    const a=data.akce;
+    const par=data.parametry;
+    if(data.metoda!=="POST" || data.cesta!=="/functions/v1/serizovaci-listy-bezpecne" || !["seznam","soubory","stahnout","nahrat"].includes(String(a))) return odpoved({chyba:"Nepovolena operace."},403);
+    if(a==="seznam" ? par!==null : !par || typeof par!=="object" || typeof (par as Record<string,unknown>).slozka!=="string") return odpoved({chyba:"Neplatne parametry."},400);
     if (!platnyVerejnyKlic(data.verejny_klic)) return odpoved({ chyba: "Neplatny verejny klic." }, 400);
-    const verejnyKlic = { kty: "EC", crv: "P-256", x: data.verejny_klic.x, y: data.verejny_klic.y };
+    const verejnyKlic = {
+      kty: "EC", crv: "P-256", x: data.verejny_klic.x, y: data.verejny_klic.y,
+    };
     const { data: prohlizec, error: chybaProhlizece } = await admin
       .from("schvalene_prohlizece").select("id, stav")
       .eq("user_id", userId).eq("verejny_klic", JSON.stringify(verejnyKlic)).maybeSingle();
     if (chybaProhlizece) return odpoved({ chyba: "Nelze overit prohlizec." }, 500);
-    if (!prohlizec || prohlizec.stav !== "schvaleno") return odpoved({ chyba: "Prohlizec neni schvaleny." }, 403);
+    if (!prohlizec || prohlizec.stav !== "schvaleno") {
+      return odpoved({ chyba: "Prohlizec neni schvaleny." }, 403);
+    }
     if (typeof data.vyzva_id !== "string" || typeof data.podpis !== "string" || data.podpis.length !== 86) {
       return odpoved({ chyba: "Chybi podpis pozadavku." }, 400);
     }
     const podpis = dekodujBase64url(data.podpis);
     if (!podpis || podpis.length !== 64) return odpoved({ chyba: "Neplatny podpis." }, 400);
-    const { data: spotrebovana, error: chybaVyzvy } = await admin.from("vyzvy_prohlizecu")
-      .update({ pouzito: new Date().toISOString() }).eq("id", data.vyzva_id)
-      .eq("user_id", userId).eq("prohlizec_id", prohlizec.id).is("pouzito", null)
-      .gt("platnost_do", new Date().toISOString()).select("vyzva").maybeSingle();
+
+    const { data: spotrebovana, error: chybaVyzvy } = await admin
+      .from("vyzvy_prohlizecu")
+      .update({ pouzito: new Date().toISOString() })
+      .eq("id", data.vyzva_id).eq("user_id", userId).eq("prohlizec_id", prohlizec.id)
+      .is("pouzito", null).gt("platnost_do", new Date().toISOString())
+      .select("vyzva").maybeSingle();
     if (chybaVyzvy) return odpoved({ chyba: "Nelze overit vyzvu." }, 500);
     if (!spotrebovana) return odpoved({ chyba: "Vyzva vyprsela nebo byla pouzita." }, 403);
 
-    const prikaz = JSON.stringify({ akce: data.akce, metoda: data.metoda, cesta: data.cesta, parametry: data.parametry });
+    const prikaz = JSON.stringify({
+      akce: data.akce,
+      metoda: data.metoda,
+      cesta: data.cesta,
+      parametry: data.parametry,
+    });
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(prikaz));
     const otisk = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
     const zprava = spotrebovana.vyzva + ":serizovaci-listy-bezpecne:v2:" + otisk;
     try {
-      const klic = await crypto.subtle.importKey("jwk", { ...verejnyKlic, ext: true, key_ops: ["verify"] },
-        { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
-      if (!await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, klic, podpis, new TextEncoder().encode(zprava))) {
-        return odpoved({ chyba: "Nespravny podpis." }, 403);
+      const klic = await crypto.subtle.importKey(
+        "jwk", { ...verejnyKlic, ext: true, key_ops: ["verify"] },
+        { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"],
+      );
+      const platny = await crypto.subtle.verify(
+        { name: "ECDSA", hash: "SHA-256" }, klic, podpis,
+        new TextEncoder().encode(zprava),
+      );
+      if (!platny) return odpoved({ chyba: "Nespravny podpis." }, 403);
+
+      const {data:profil,error:roleError}=await admin.from("uzivatele").select("role").eq("user_id",userId).maybeSingle();
+      if(roleError||profil?.role!=="vedeni") return odpoved({chyba:"Pouze vedeni."},403);
+      const bucket=admin.storage.from("serizovaci-listy");
+      if(a==="seznam"){
+        const {data:rows,error}=await admin.from("serizovaci_listy_slozky").select("nazev,poradi").order("poradi").order("nazev").limit(100);
+        if(error)return odpoved({chyba:"Nelze nacist slozky."},500);
+        return odpoved({overeno:true,data:rows});
       }
-      const { data: profil, error: roleError } = await admin.from("uzivatele").select("role").eq("user_id", userId).maybeSingle();
-      if (roleError || profil?.role !== "vedeni") return odpoved({ chyba: "Pouze vedeni." }, 403);
-      const bucket = admin.storage.from("serizovaci-listy");
-      if (akce === "seznam") {
-        const { data: rows, error } = await admin.from("serizovaci_listy_slozky")
-          .select("nazev,poradi").order("poradi").order("nazev").limit(100);
-        if (error) return odpoved({ chyba: "Nelze nacist stroje." }, 500);
-        return odpoved({ overeno: true, data: rows });
+      const params=par as Record<string,unknown>;
+      const slozka=String(params.slozka);
+      const {data:folder,error:folderError}=await admin.from("serizovaci_listy_slozky").select("nazev").eq("nazev",slozka).maybeSingle();
+      if(folderError||!folder)return odpoved({chyba:"Slozka neexistuje."},404);
+      const safeName=(value:unknown):value is string=>typeof value==="string"&&value.length<=180&&/^[\p{L}\p{N}_ .()\-]+\.(?:xls|xlsx|xlsm)$/iu.test(value)&&!value.includes("..");
+      const mimeFor=(name:string)=>name.toLowerCase().endsWith(".xlsm")?"application/vnd.ms-excel.sheet.macroEnabled.12":name.toLowerCase().endsWith(".xlsx")?"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":"application/vnd.ms-excel";
+      if(a==="soubory"){
+        const {data:items,error}=await bucket.list(slozka,{limit:200,sortBy:{column:"name",order:"asc"}});
+        if(error)return odpoved({chyba:"Nelze nacist soubory."},500);
+        const files=(items??[]).filter(item=>safeName(item.name)).map(item=>({nazev:item.name,mime:item.metadata?.mimetype??mimeFor(item.name),velikost:item.metadata?.size??null,aktualizovano:item.updated_at??null}));
+        return odpoved({overeno:true,data:files});
       }
-
-      const p = params as Record<string, unknown>;
-      if (!validMachine(p.slozka)) return odpoved({ chyba: "Neplatny stroj." }, 400);
-      const machine = p.slozka;
-      const { data: machineRow, error: machineError } = await admin.from("serizovaci_listy_slozky")
-        .select("nazev").eq("nazev", machine).maybeSingle();
-      if (machineError || !machineRow) return odpoved({ chyba: "Stroj neexistuje." }, 404);
-
-      if (akce === "cisla") {
-        const { data: items, error } = await bucket.list(machine, { limit: 500, sortBy: { column: "name", order: "asc" } });
-        if (error) return odpoved({ chyba: "Nelze nacist slozky vykresu." }, 500);
-        const ids = (items ?? []).filter(item => item.id === null && validNumber(item.name)).map(item => item.name);
-        return odpoved({ overeno: true, data: ids });
+      if(!safeName(params.nazev))return odpoved({chyba:"Neplatny nazev souboru."},400);
+      const nazev=params.nazev;
+      const path=slozka+"/"+nazev;
+      if(a==="stahnout"){
+        const {data:blob,error}=await bucket.download(path);
+        if(error||!blob)return odpoved({chyba:"Soubor nelze nacist."},404);
+        const bytes=new Uint8Array(await blob.arrayBuffer());
+        let binary="";for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+        return odpoved({overeno:true,data:{nazev,mime:mimeFor(nazev),base64:btoa(binary)}});
       }
-
-      if (!validNumber(p.cislo)) return odpoved({ chyba: "Neplatne cislo vykresu." }, 400);
-      const cislo = p.cislo;
-      const { data: drawing, error: drawingError } = await admin.from("vykresy_slozky")
-        .select("cislo").eq("cislo", cislo).maybeSingle();
-      if (drawingError || !drawing) return odpoved({ chyba: "Slozka vykresu neexistuje." }, 404);
-      const prefix = machine + "/" + cislo;
-      const { data: items, error: listError } = await bucket.list(prefix, { limit: 30, sortBy: { column: "name", order: "asc" } });
-      if (listError) return odpoved({ chyba: "Nelze nacist obsah slozky." }, 500);
-      const matching = (items ?? []).filter(item => {
-        const match = item.name.match(/^([0-9]{5})\.(xls|xlsx|xlsm)$/i);
-        return item.id !== null && match?.[1] === cislo && !!MIME[match[2].toLowerCase()];
-      });
-
-      if (akce === "soubor") {
-        if (!matching.length) return odpoved({ overeno: true, data: null });
-        const item = matching[0];
-        const ext = item.name.split(".").pop()!.toLowerCase();
-        const { data: blob, error } = await bucket.download(prefix + "/" + item.name);
-        if (error || !blob) return odpoved({ chyba: "Seřizovací list nelze načíst." }, 404);
-        const bytes = new Uint8Array(await blob.arrayBuffer());
-        let binary = "";
-        for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
-        return odpoved({ overeno: true, data: { cislo, pripona: ext, mime: MIME[ext], base64: btoa(binary) } });
-      }
-
-      const ext = typeof p.mime === "string" ? Object.entries(MIME).find(([, mime]) => mime === p.mime)?.[0] : undefined;
-      if (!ext || typeof p.base64 !== "string" || p.base64.length > 6990508 || p.nahradit !== true) {
-        return odpoved({ chyba: "Nepovoleny typ, velikost nebo neuvolnene nahrazeni." }, 400);
-      }
-      if (matching.length !== 1) return odpoved({ chyba: matching.length ? "Slozka obsahuje vice souboru; nejprve je nutne sjednotit obsah." : "Slozka nema soubor k nahrazeni." }, 409);
-      const currentName = matching[0].name;
-      if (!currentName.toLowerCase().endsWith("." + ext)) return odpoved({ chyba: "Nahradni list musi mit stejnou priponu jako stavajici list." }, 400);
-      const bytes = Uint8Array.from(atob(p.base64), c => c.charCodeAt(0));
-      const ole = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1].every((v, i) => bytes[i] === v);
-      const zip = bytes[0] === 0x50 && bytes[1] === 0x4b && [0x03, 0x05, 0x07].includes(bytes[2]);
-      if (bytes.length < 8 || bytes.length > 5242880 || (ext === "xls" ? !ole : !zip)) return odpoved({ chyba: "Soubor neni platny Excel nebo prekrocil 5 MB." }, 400);
-
-      const sourcePath = prefix + "/" + currentName;
-      const archivePath = machine + "/.archiv/" + cislo + "/" + new Date().toISOString().replace(/[:.]/g, "-") + "_" + currentName;
-      const { error: archiveError } = await bucket.copy(sourcePath, archivePath);
-      if (archiveError) return odpoved({ chyba: "Původní list se nepodařilo uložit do archivu; nahrazení bylo zastaveno." }, 500);
-      const { error: uploadError } = await bucket.upload(sourcePath, bytes, { contentType: MIME[ext], upsert: true, cacheControl: "0" });
-      if (uploadError) return odpoved({ chyba: "Nahrani selhalo. Puvodni list zustal zachovan." }, 409);
-      return odpoved({ overeno: true });
-    } catch { return odpoved({ chyba: "Operace selhala." }, 400); }
-  } catch { return odpoved({ chyba: "Neplatny pozadavek." }, 400); }
+      const mime=mimeFor(nazev);
+      if(params.mime!==mime||typeof params.base64!=="string"||params.base64.length>6990508)return odpoved({chyba:"Nepovoleny typ nebo velikost."},400);
+      const bytes=Uint8Array.from(atob(params.base64),c=>c.charCodeAt(0));
+      const ext=nazev.toLowerCase().split(".").pop();
+      const ole=[0xd0,0xcf,0x11,0xe0,0xa1,0xb1,0x1a,0xe1].every((v,i)=>bytes[i]===v);
+      const zip=bytes[0]===0x50&&bytes[1]===0x4b&&(bytes[2]===0x03||bytes[2]===0x05||bytes[2]===0x07);
+      if(bytes.length>5242880||(ext==="xls"?!ole:!zip))return odpoved({chyba:"Neplatny soubor nebo velikost."},400);
+      const {error}=await bucket.upload(path,bytes,{contentType:mime,upsert:params.nahradit===true,cacheControl:"0"});
+      if(error)return odpoved({chyba:"Nahrani selhalo. Existujici soubor lze pouze potvrzene nahradit."},409);
+      return odpoved({overeno:true});
+    } catch {return odpoved({chyba:"Operace selhala."},400);}
+  } catch {return odpoved({chyba:"Neplatny pozadavek."},400);}
 });
+
+
 
