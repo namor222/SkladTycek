@@ -163,10 +163,31 @@
             tlacitko.disabled = true;
             zprava.textContent = "Odesílám hlášení...";
             try {
-                const { data, error } = await supabaseClient.from("hlaseni_chyb_skladu")
-                    .insert({ material_id: materialId, poznamka }).select("id").single();
+                const { data: sessionData, error: chybaSession } = await supabaseClient.auth.getSession();
+                const session = sessionData?.session;
+                if (chybaSession || !session) throw new Error("Přihlášení vypršelo.");
+                const { par, verejnyKlic } = await nactiExistujiciKlic();
+                const vyzva = await zavolejSchvalovani({ akce: "vyzva", verejny_klic: verejnyKlic });
+                if (!vyzva?.vyzva || !vyzva?.vyzva_id) throw new Error("Server nevrátil bezpečnostní výzvu.");
+                const prikaz = {
+                    akce: "nahlasit-chybu", metoda: "POST",
+                    cesta: "/functions/v1/sklad-bezpecny",
+                    parametry: { material_id: materialId, poznamka }
+                };
+                const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(prikaz)));
+                const otisk = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("");
+                const podpis = await crypto.subtle.sign(
+                    { name: "ECDSA", hash: "SHA-256" }, par.privateKey,
+                    new TextEncoder().encode(`${vyzva.vyzva}:sklad-bezpecny:v2:${otisk}`)
+                );
+                const { data: odpoved, error } = await supabaseClient.functions.invoke("sklad-bezpecny", {
+                    body: { ...prikaz, verejny_klic: verejnyKlic, vyzva_id: vyzva.vyzva_id, podpis: kodujBase64url(podpis) }
+                });
                 if (error) throw error;
-                zprava.textContent = "Hlášení č. " + data.id + " bylo úspěšně odesláno vedení.";
+                if (odpoved?.overeno !== true || !odpoved?.data?.id) {
+                    throw new Error(odpoved?.detail || odpoved?.chyba || "Hlášení se nepodařilo uložit.");
+                }
+                zprava.textContent = "Hlášení č. " + odpoved.data.id + " bylo úspěšně odesláno vedení.";
                 document.getElementById("formularHlaseni").reset();
             } catch (error) {
                 zprava.textContent = error.code === "23503" ? "Materiál s tímto ID neexistuje." : "Odeslání se nepodařilo: " + error.message;

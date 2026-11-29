@@ -54,7 +54,7 @@ function dekodujBase64url(value: string): Uint8Array | null {
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (req.method !== "POST") return odpoved({ chyba: "Nepovolena metoda." }, 405);
-  if (req.headers.get("Origin") && req.headers.get("Origin") !== "https://interni.kovohladil.cz") {
+  if (req.headers.get("Origin") !== "https://interni.kovohladil.cz") {
     return odpoved({ chyba: "Nepovoleny puvod." }, 403);
   }
 

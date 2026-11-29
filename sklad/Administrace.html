@@ -171,10 +171,30 @@
         let detailHlaseni = null;
         let obsazenePruvodky = [];
         const datum = value => value ? new Date(value).toLocaleString("cs-CZ") : "—";
-        async function rpc(nazev, parametry) {
-            const { data, error } = await supabaseClient.rpc(nazev, parametry);
+        async function rpc(nazev, parametry = {}) {
+            const { data: stav, error: chybaSession } = await supabaseClient.auth.getSession();
+            const session = stav?.session;
+            if (chybaSession || !session) throw new Error("Přihlášení vypršelo.");
+            const { par, verejnyKlic } = await nactiExistujiciKlic();
+            const vyzva = await zavolejSchvalovani({ akce: "vyzva", verejny_klic: verejnyKlic });
+            if (!vyzva?.vyzva || !vyzva?.vyzva_id) throw new Error("Server nevrátil bezpečnostní výzvu.");
+            const prikaz = {
+                akce: "spravovane-rpc", metoda: "POST",
+                cesta: "/functions/v1/sklad-bezpecny",
+                parametry: { nazev, argumenty: parametry }
+            };
+            const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(prikaz)));
+            const otisk = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("");
+            const podpis = await crypto.subtle.sign(
+                { name: "ECDSA", hash: "SHA-256" }, par.privateKey,
+                new TextEncoder().encode(`${vyzva.vyzva}:sklad-bezpecny:v2:${otisk}`)
+            );
+            const { data, error } = await supabaseClient.functions.invoke("sklad-bezpecny", {
+                body: { ...prikaz, verejny_klic: verejnyKlic, vyzva_id: vyzva.vyzva_id, podpis: kodujBase64url(podpis) }
+            });
             if (error) throw error;
-            return data;
+            if (data?.overeno !== true) throw new Error(data?.detail || data?.chyba || "Operace nebyla ověřena.");
+            return data.data;
         }
         async function nactiHlaseni(vybratId = null) {
             const obsah = document.getElementById("obsah");
