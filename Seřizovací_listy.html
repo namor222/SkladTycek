@@ -5,162 +5,45 @@
 <title>Seřizovací listy | KovoHladil</title>
 <link rel="icon" href="favicon.ico">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
 :root{--bg:#f4f7fb;--line:#dfe7f0;--text:#071a38;--blue:#1688f5;--muted:#6f8097}
-*{box-sizing:border-box}
-body{display:none;margin:0;min-height:100vh;background:var(--bg);color:var(--text);font-family:Arial,Helvetica,sans-serif;padding:24px 28px 38px}
+*{box-sizing:border-box}body{display:none;margin:0;min-height:100vh;background:var(--bg);color:var(--text);font-family:Arial,Helvetica,sans-serif;padding:24px 28px 38px}
 header{width:min(1450px,100%);min-height:74px;margin:0 auto 18px;padding:0;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px}
-header h1{font-size:32px;font-weight:800;margin:0}
-.back{min-height:48px;padding:0 20px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #d6e0eb;border-radius:10px;background:white;color:var(--text);font-weight:800;font-size:15px;text-decoration:none}
-.back:hover{background:#edf5ff;border-color:#b8d4ef}
-main{width:min(1450px,100%);margin:auto}
-.intro{margin:0 0 23px;color:var(--muted);font-size:15px;line-height:1.6}
-.menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.tile{--accent:#1688ef;position:relative;display:grid;grid-template-columns:75px 1fr 34px;align-items:center;min-height:112px;padding:19px 22px 19px 27px;background:rgba(255,255,255,.94);border:1px solid #dce4ec;border-radius:9px;box-shadow:0 7px 22px rgba(24,45,72,.09);overflow:hidden;gap:0}
-.tile:before{content:"";position:absolute;top:0;left:0;width:6px;height:100%;background:var(--accent)}
-.tile .symbol{width:56px;height:56px;display:flex;align-items:center;justify-content:center;color:var(--accent)}
-.tile svg{width:46px;height:46px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
-.tile h2{font-size:19px;font-weight:800;margin:0 0 7px}
-.tile p{font-size:14px;color:var(--muted);line-height:1.45;margin:0}
-.tile .arrow{font-size:30px;color:#b7c5d4;justify-self:end}
-.status{display:inline-block;margin-top:9px;font-weight:800;font-size:11px;letter-spacing:.04em;color:#6f8097}
-@media(max-width:900px){body{padding:12px 10px 28px}header{min-height:58px;margin-bottom:12px}header h1{font-size:21px}.back{min-height:40px;padding:0 12px;font-size:13px}}
-@media(max-width:680px){.menu{grid-template-columns:1fr}.tile{grid-template-columns:62px 1fr 22px;padding:16px 15px 16px 20px}.tile .symbol{width:48px;height:48px}.tile svg{width:40px;height:40px}.tile h2{font-size:18px}}
-.drawing-link{display:block;text-decoration:none;color:inherit}.drawing-link:hover .tile{background:#edf5ff;border-color:#b8d4ef}.folders{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,180px));gap:18px}.folder{display:flex;flex-direction:column;align-items:center;gap:12px;padding:22px 12px;border:1px solid transparent;border-radius:12px;background:transparent;color:var(--text);font:inherit;cursor:pointer}.folder svg{width:96px;height:80px;filter:drop-shadow(0 3px 3px #0002)}.folder:hover,.folder:focus-visible{background:#e5effb;border-color:#b8d4ef}.folder strong{font-size:17px}#detail{padding-top:8px}button.back{cursor:pointer}@media(max-width:480px){.folders{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}</style>
-<style>
-.folder-toolbar{display:flex;gap:8px;align-items:center}.folder-toolbar button{cursor:pointer}#editlock[aria-pressed=true]{background:#e8f4e9;color:#215b32}#info{min-height:24px}#detail{background:white;border:1px solid #d5deea;border-radius:12px;padding:20px;margin-top:18px}.file-list{list-style:none;margin:16px 0;padding:0;display:grid;gap:10px}.file-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid var(--line);border-radius:9px;flex-wrap:wrap}.file-row button{cursor:pointer}.file-name{font-weight:700;overflow-wrap:anywhere}.file-meta{color:var(--muted);font-size:13px}.file-actions{display:flex;align-items:center;gap:10px}form[hidden],section[hidden],button[hidden]{display:none!important}
+header h1{font-size:32px;font-weight:800;margin:0}.toolbar{display:flex;gap:8px;align-items:center}.back{min-height:48px;padding:0 20px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #d6e0eb;border-radius:10px;background:white;color:var(--text);font-weight:800;font-size:15px;text-decoration:none;cursor:pointer}.back:hover{background:#edf5ff;border-color:#b8d4ef}#editlock[aria-pressed=true]{background:#e8f4e9;color:#215b32}
+main{width:min(1450px,100%);margin:auto}.intro{margin:0 0 23px;color:var(--muted);font-size:15px;line-height:1.6}.folders{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,180px));gap:18px}.folder{display:flex;flex-direction:column;align-items:center;gap:12px;padding:22px 12px;border:1px solid transparent;border-radius:12px;background:transparent;color:var(--text);font:inherit;cursor:pointer}.folder svg{width:96px;height:80px;filter:drop-shadow(0 3px 3px #0002)}.folder:hover,.folder:focus-visible{background:#e5effb;border-color:#b8d4ef}.folder strong{font-size:17px}.tile-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.tile{--accent:#1688ef;position:relative;display:grid;grid-template-columns:75px 1fr 34px;align-items:center;min-height:112px;padding:19px 22px 19px 27px;background:rgba(255,255,255,.94);border:1px solid #dce4ec;border-radius:9px;box-shadow:0 7px 22px rgba(24,45,72,.09);overflow:hidden;gap:0;color:inherit;text-align:left;cursor:pointer}.tile:before{content:"";position:absolute;top:0;left:0;width:6px;height:100%;background:var(--accent)}.tile .symbol{width:56px;height:56px;display:flex;align-items:center;justify-content:center;color:var(--accent)}.tile svg{width:46px;height:46px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}.tile h2{font-size:19px;font-weight:800;margin:0 0 7px}.tile p{font-size:14px;color:var(--muted);line-height:1.45;margin:0}.tile .arrow{font-size:30px;color:#b7c5d4;justify-self:end}.tile:hover{background:#edf5ff;border-color:#b8d4ef}#detail{background:white;border:1px solid #d5deea;border-radius:12px;padding:20px;margin-top:18px;overflow:hidden}.crumb{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:16px 0;color:var(--muted)}.crumb strong{color:var(--text)}#preview{overflow:auto;max-width:100%;border:1px solid #d8e0e8;border-radius:8px;background:#fff;min-height:100px}.sheet-tabs{display:flex;gap:6px;overflow:auto;margin:14px 0 8px}.sheet-tabs button{border:1px solid #d6e0eb;background:#f7f9fc;padding:8px 13px;border-radius:7px 7px 0 0;font-weight:700;cursor:pointer}.sheet-tabs button.active{background:#fff;border-bottom-color:#fff;color:#087ce2}.sheet-wrap{overflow:auto;max-height:78vh}.sheet-table{border-collapse:collapse;width:max-content;min-width:100%;font:13px Calibri,Arial,sans-serif;color:#222}.sheet-table td,.sheet-table th{border:1px solid #d8d8d8;padding:4px 7px;min-width:48px;height:23px;white-space:pre-wrap}.sheet-table tr:nth-child(even){background:#fbfcfe}.message{padding:24px;color:var(--muted);text-align:center}.status{min-height:25px;margin:4px 0 12px;color:#40536c}form{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:15px;padding:14px;background:#f7f9fc;border:1px solid var(--line);border-radius:9px}form[hidden],section[hidden],button[hidden]{display:none!important}form label{font-weight:700}input[type=file]{max-width:100%}.warning{font-size:13px;color:var(--muted);margin:8px 0 0}button:disabled{opacity:.55;cursor:wait}
+@media(max-width:900px){body{padding:12px 10px 28px}header{min-height:58px;margin-bottom:12px}header h1{font-size:21px}.back{min-height:40px;padding:0 12px;font-size:13px}}@media(max-width:680px){.tile-grid{grid-template-columns:1fr}.tile{grid-template-columns:62px 1fr 22px;padding:16px 15px 16px 20px}.tile .symbol{width:48px;height:48px}.tile svg{width:40px;height:40px}.tile h2{font-size:18px}.folders{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
 </style>
 </head>
 <body>
-<header><h1>Seřizovací listy</h1><div class="folder-toolbar"><button type="button" class="back" id="editlock" aria-label="Odemknout úpravy" aria-pressed="false" title="Odemknout úpravy">🔒</button><a class="back" href="technologie.html">← ZPĚT</a></div></header><main><p id="info" role="status"></p><p class="intro">Vyberte složku stroje.</p><section id="folders" class="folders" aria-label="Složky strojů"></section><section id="detail" hidden><button type="button" class="back" id="return">← Složky</button><h2 id="foldername"></h2><p id="folderhint" class="intro"></p><ul id="filelist" class="file-list"></ul><form id="upload" hidden><label for="files">Nahrát nebo nahradit seřizovací listy ve složce</label><input type="file" id="files" accept=".xls,.xlsx,.xlsm,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12" multiple><button class="back">Nahrát vybrané soubory</button></form></section></main>
+<header><h1>Seřizovací listy</h1><div class="toolbar"><button type="button" class="back" id="editlock" aria-label="Odemknout nahrazení" aria-pressed="false" title="Odemknout nahrazení">🔒</button><a class="back" href="technologie.html">← ZPĚT</a></div></header>
+<main><p id="info" class="status" role="status"></p><p class="intro" id="intro">Vyberte stroj.</p><section id="machines" class="tile-grid" aria-label="Stroje"></section><section id="folders" class="folders" hidden aria-label="Složky výkresů"></section><section id="detail" hidden><button type="button" class="back" id="return">← Zpět na složky</button><div class="crumb"><span id="machinecrumb"></span><span>›</span><strong id="foldername"></strong></div><div id="preview" aria-live="polite"></div><form id="upload" hidden><label for="file">Nahrát náhradní seřizovací list</label><input type="file" id="file" accept=".xls,.xlsx,.xlsm"><button type="submit" class="back">Nahrát náhradní list</button></form><p class="warning" id="editnote" hidden>List lze nahradit po potvrzení. Mazání není dostupné.</p></section></main>
 <script>
 const SUPABASE_URL="https://gmawlmsizglrnjmjegmx.supabase.co";
 const SUPABASE_KEY="sb_publishable_vR83XyBMZWGM5r7pf8GizA_AWRmgM9i";
 const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-        function otevriDatabaziProhlizece() {
-            return new Promise((resolve, reject) => {
-                const request = indexedDB.open("kovohladil-prohlizec", 1);
-                request.onupgradeneeded = () => {
-                    const db = request.result;
-                    if (!db.objectStoreNames.contains("klice")) {
-                        db.createObjectStore("klice");
-                    }
-                };
-                request.onsuccess = () => resolve(request.result);
-                request.onerror = () => reject(request.error);
-            });
-        }
-
-        async function nactiExistujiciKlic() {
-            if (!window.isSecureContext || !crypto.subtle || !window.indexedDB) {
-                throw new Error("Prohlížeč nepodporuje bezpečné ověření.");
-            }
-            const db = await otevriDatabaziProhlizece();
-            try {
-                const par = await new Promise((resolve, reject) => {
-                    const tx = db.transaction("klice", "readonly");
-                    const request = tx.objectStore("klice").get("identita");
-                    request.onsuccess = () => resolve(request.result || null);
-                    request.onerror = () => reject(request.error);
-                });
-                if (!par?.privateKey || !par?.publicKey) {
-                    throw new Error("V tomto prohlížeči není uložen schválený klíč.");
-                }
-                const jwk = await crypto.subtle.exportKey("jwk", par.publicKey);
-                return {
-                    par,
-                    verejnyKlic: { kty: "EC", crv: "P-256", x: jwk.x, y: jwk.y }
-                };
-            } finally {
-                db.close();
-            }
-        }
-
-        function kodujBase64url(buffer) {
-            let text = "";
-            for (const byte of new Uint8Array(buffer)) text += String.fromCharCode(byte);
-            return btoa(text).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-        }
-
-        async function zavolejSchvalovani(body) {
-            const { data, error } = await supabaseClient.functions.invoke(
-                "schvalovani-prohlizecu", { body }
-            );
-            if (error) throw error;
-            if (data?.chyba) throw new Error(data.chyba);
-            return data;
-        }
-
-        async function overSchvalenyProhlizec() {
-            const { par, verejnyKlic } = await nactiExistujiciKlic();
-            const vyzva = await zavolejSchvalovani({
-                akce: "vyzva",
-                verejny_klic: verejnyKlic
-            });
-            if (typeof vyzva?.vyzva !== "string" || !vyzva?.vyzva_id) {
-                throw new Error("Server nevrátil platnou výzvu.");
-            }
-            const podpis = await crypto.subtle.sign(
-                { name: "ECDSA", hash: "SHA-256" },
-                par.privateKey,
-                new TextEncoder().encode(vyzva.vyzva)
-            );
-            const vysledek = await zavolejSchvalovani({
-                akce: "overit",
-                verejny_klic: verejnyKlic,
-                vyzva_id: vyzva.vyzva_id,
-                podpis: kodujBase64url(podpis)
-            });
-            if (vysledek?.overeno !== true) {
-                throw new Error("Prohlížeč není schválený.");
-            }
-        }
-
-
-
-
-
-
-let currentFolder=null,editUnlocked=false,busy=false,currentFiles=[];
+function otevriDatabaziProhlizece(){return new Promise((resolve,reject)=>{const request=indexedDB.open("kovohladil-prohlizec",1);request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains("klice"))request.result.createObjectStore("klice")};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error)})}
+async function nactiExistujiciKlic(){if(!window.isSecureContext||!crypto.subtle||!window.indexedDB)throw new Error("Prohlížeč nepodporuje bezpečné ověření.");const db=await otevriDatabaziProhlizece();try{const par=await new Promise((resolve,reject)=>{const tx=db.transaction("klice","readonly"),request=tx.objectStore("klice").get("identita");request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error)});if(!par?.privateKey||!par?.publicKey)throw new Error("V tomto prohlížeči není uložen schválený klíč.");const jwk=await crypto.subtle.exportKey("jwk",par.publicKey);return{par,verejnyKlic:{kty:"EC",crv:"P-256",x:jwk.x,y:jwk.y}}}finally{db.close()}}
+function kodujBase64url(buffer){let text="";for(const byte of new Uint8Array(buffer))text+=String.fromCharCode(byte);return btoa(text).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"")}
+async function zavolejSchvalovani(body){const{data,error}=await supabaseClient.functions.invoke("schvalovani-prohlizecu",{body});if(error)throw error;if(data?.chyba)throw new Error(data.chyba);return data}
+async function overSchvalenyProhlizec(){const{par,verejnyKlic}=await nactiExistujiciKlic(),vyzva=await zavolejSchvalovani({akce:"vyzva",verejny_klic:verejnyKlic});if(typeof vyzva?.vyzva!=="string"||!vyzva?.vyzva_id)throw new Error("Server nevrátil platnou výzvu.");const podpis=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},par.privateKey,new TextEncoder().encode(vyzva.vyzva)),vysledek=await zavolejSchvalovani({akce:"overit",verejny_klic:verejnyKlic,vyzva_id:vyzva.vyzva_id,podpis:kodujBase64url(podpis)});if(vysledek?.overeno!==true)throw new Error("Prohlížeč není schválený.")}
+let currentMachine=null,currentNumber=null,editUnlocked=false,busy=false,workbook=null;
 const el=id=>document.getElementById(id);
-async function call(akce,parametry=null){
-const {par,verejnyKlic}=await nactiExistujiciKlic();
-const vyzva=await zavolejSchvalovani({akce:"vyzva",verejny_klic:verejnyKlic});
-const prikaz={akce,metoda:"POST",cesta:"/functions/v1/serizovaci-listy-bezpecne",parametry};
-const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(prikaz)));
-const otisk=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
-const podpis=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},par.privateKey,new TextEncoder().encode(vyzva.vyzva+":serizovaci-listy-bezpecne:v2:"+otisk));
-const {data,error}=await supabaseClient.functions.invoke("serizovaci-listy-bezpecne",{body:{...prikaz,verejny_klic:verejnyKlic,vyzva_id:vyzva.vyzva_id,podpis:kodujBase64url(podpis)}});
-if(error||data?.overeno!==true)throw new Error(data?.chyba||"Operace se nezdařila. Zkontrolujte přístup a připojení.");
-return data.data;
-}
-function setEditLock(unlocked){editUnlocked=unlocked;const b=el("editlock");b.textContent=unlocked?"🔓":"🔒";b.setAttribute("aria-pressed",String(unlocked));b.title=unlocked?"Zamknout úpravy":"Odemknout úpravy";b.setAttribute("aria-label",b.title);el("upload").hidden=!unlocked||!currentFolder;if(!unlocked)el("files").value="";}
-async function run(fn){if(busy)return;busy=true;el("info").textContent="Načítám…";try{await fn();}catch(e){el("info").textContent=e.message||"Operace se nezdařila.";}finally{busy=false;}}
-function mimeFor(file){const ext=file.name.toLowerCase().split(".").pop();return ext==="xlsm"?"application/vnd.ms-excel.sheet.macroEnabled.12":ext==="xlsx"?"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":ext==="xls"?"application/vnd.ms-excel":"";}
-function base64(bytes){let binary="";for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(binary);}
-async function nactiSoubory(){const files=await call("soubory",{slozka:currentFolder});currentFiles=Array.isArray(files)?files:[];const list=el("filelist");list.replaceChildren();el("folderhint").textContent=currentFiles.length?"Seřizovací listy ve složce: "+currentFiles.length:"Složka je zatím prázdná.";for(const file of currentFiles){const li=document.createElement("li");li.className="file-row";const name=document.createElement("span");name.className="file-name";name.textContent=file.nazev;const meta=document.createElement("span");meta.className="file-meta";meta.textContent=file.velikost?Math.max(1,Math.round(file.velikost/1024))+" KB":"Excel";const button=document.createElement("button");button.type="button";button.className="back";button.textContent="Stáhnout";button.onclick=()=>run(()=>stahnout(file.nazev));const actions=document.createElement("div");actions.className="file-actions";actions.append(meta,button);li.append(name,actions);list.append(li);}}
-async function stahnout(nazev){const d=await call("stahnout",{slozka:currentFolder,nazev});if(!d?.base64)throw new Error("Soubor se nepodařilo načíst.");const blob=new Blob([Uint8Array.from(atob(d.base64),c=>c.charCodeAt(0))],{type:d.mime});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=d.nazev;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);el("info").textContent="Staženo: "+nazev;}
-async function otevriSlozku(nazev){currentFolder=nazev;el("folders").hidden=true;el("detail").hidden=false;el("foldername").textContent=nazev;el("filelist").replaceChildren();el("upload").hidden=!editUnlocked;await nactiSoubory();}
-async function nactiSlozky(){const rows=await call("seznam");if(!Array.isArray(rows))throw new Error("Nelze načíst složky.");const root=el("folders");root.replaceChildren();for(const row of rows){const button=document.createElement("button");button.type="button";button.className="folder";button.innerHTML='<svg viewBox="0 0 100 80" aria-hidden="true"><path d="M5 17Q5 11 11 11H36L47 23H89Q95 23 95 29V69H5Z" fill="#d9a334"/><rect x="5" y="28" width="90" height="46" rx="5" fill="#f5cd69"/></svg><strong></strong>';button.querySelector("strong").textContent=row.nazev;button.onclick=()=>run(()=>otevriSlozku(row.nazev));root.append(button);}if(!rows.length)root.textContent="Žádné složky.";}
-el("editlock").onclick=()=>{if(!busy)setEditLock(!editUnlocked);};
-el("return").onclick=()=>{currentFolder=null;setEditLock(false);el("detail").hidden=true;el("folders").hidden=false;el("info").textContent="";};
-el("upload").onsubmit=e=>{e.preventDefault();if(!editUnlocked||!currentFolder)return;run(async()=>{const files=[...el("files").files];if(!files.length)throw new Error("Vyberte soubory k nahrání.");const seen=new Set();let uploaded=0,skipped=0;const errors=[];for(const file of files){const mime=mimeFor(file);if(!mime||file.size>5242880){errors.push(file.name+": nepodporovaný typ nebo velikost nad 5 MB");continue;}if(seen.has(file.name)){errors.push(file.name+": soubor je vybraný vícekrát");continue;}seen.add(file.name);const exists=currentFiles.some(x=>x.nazev===file.name);if(exists&&!confirm("Nahradit soubor "+file.name+" ve složce "+currentFolder+"?")){skipped++;continue;}try{const bytes=new Uint8Array(await file.arrayBuffer());await call("nahrat",{slozka:currentFolder,nazev:file.name,mime,base64:base64(bytes),nahradit:exists});uploaded++;}catch(err){errors.push(file.name+": "+(err.message||"nahrání selhalo"));}}el("files").value="";await nactiSoubory();el("info").textContent="Nahráno "+uploaded+" souborů."+(skipped?" Přeskočeno "+skipped+".":"")+(errors.length?" Chyby: "+errors.join("; "):"");});};
-supabaseClient.auth.onAuthStateChange(event=>{if(event==="SIGNED_OUT"){document.body.style.display="none";location.replace("login.html");}});
-async function spustit(){
-try{
-const {data:prihlaseni,error:chybaPrihlaseni}=await supabaseClient.auth.getSession();
-if(chybaPrihlaseni||!prihlaseni.session){location.replace("login.html");return;}
-const {data:overeny,error:chybaOvereni}=await supabaseClient.auth.getUser();
-if(chybaOvereni||!overeny?.user||overeny.user.id!==prihlaseni.session.user.id){location.replace("login.html");return;}
-await overSchvalenyProhlizec();
-const {data:uzivatel,error:chybaRole}=await supabaseClient.from("uzivatele").select("role").eq("user_id",prihlaseni.session.user.id).maybeSingle();
-if(chybaRole||uzivatel?.role!=="vedeni"){location.replace("index.html");return;}
-await nactiSlozky();
-document.body.style.display="block";
-}catch(chyba){console.warn("Přístup do seřizovacích listů zamítnut:",chyba);location.replace("login.html");}
-}
+async function call(akce,parametry=null){const{par,verejnyKlic}=await nactiExistujiciKlic(),vyzva=await zavolejSchvalovani({akce:"vyzva",verejny_klic:verejnyKlic}),prikaz={akce,metoda:"POST",cesta:"/functions/v1/serizovaci-listy-bezpecne",parametry},digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(prikaz))),otisk=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join(""),podpis=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},par.privateKey,new TextEncoder().encode(vyzva.vyzva+":serizovaci-listy-bezpecne:v2:"+otisk)),{data,error}=await supabaseClient.functions.invoke("serizovaci-listy-bezpecne",{body:{...prikaz,verejny_klic:verejnyKlic,vyzva_id:vyzva.vyzva_id,podpis:kodujBase64url(podpis)}});if(error||data?.overeno!==true)throw new Error(data?.chyba||"Operace se nezdařila. Zkontrolujte přístup a připojení.");return data.data}
+async function run(fn){if(busy)return;busy=true;el("info").textContent="Načítám…";try{await fn();if(el("info").textContent==="Načítám…")el("info").textContent=""}catch(e){el("info").textContent=e.message||"Operace se nezdařila."}finally{busy=false}}
+function folderIcon(){const b=document.createElement("button");b.type="button";b.className="folder";b.innerHTML='<svg viewBox="0 0 100 80" aria-hidden="true"><path d="M5 17Q5 11 11 11H36L47 23H89Q95 23 95 29V69H5Z" fill="#d9a334"/><rect x="5" y="28" width="90" height="46" rx="5" fill="#f5cd69"/></svg><strong></strong>';return b}
+function setEditLock(unlocked){editUnlocked=unlocked;const b=el("editlock");b.textContent=unlocked?"🔓":"🔒";b.setAttribute("aria-pressed",String(unlocked));b.title=unlocked?"Zamknout nahrazení":"Odemknout nahrazení";b.setAttribute("aria-label",b.title);el("upload").hidden=!unlocked||!currentNumber;el("editnote").hidden=!unlocked||!currentNumber;if(!unlocked)el("file").value=""}
+async function nactiStroje(){const rows=await call("seznam");el("machines").replaceChildren();for(const row of rows){const b=document.createElement("button");b.type="button";b.className="tile";b.innerHTML='<span class="symbol"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 42V10h20l5 6h9v26H7Z"/><path d="M13 24h21M13 30h21M13 36h13"/></svg></span><span><h2></h2><p>Seřizovací listy uložené podle čísla výkresu</p></span><span class="arrow">›</span>';b.querySelector("h2").textContent=row.nazev;b.onclick=()=>run(()=>otevriStroj(row.nazev));el("machines").append(b)}}
+async function otevriStroj(machine){currentMachine=machine;currentNumber=null;el("machines").hidden=true;el("folders").hidden=false;el("detail").hidden=true;el("intro").textContent="Vyberte složku výkresu ve stroji "+machine+".";el("folders").replaceChildren();const ids=await call("cisla",{slozka:machine});for(const cislo of ids){const b=folderIcon();b.querySelector("strong").textContent=cislo;b.onclick=()=>run(()=>otevriList(machine,cislo));el("folders").append(b)}if(!ids.length)el("folders").innerHTML='<p class="message">V tomto stroji zatím nejsou nahrané seřizovací listy.</p>'}
+function zobrazList(sheetName){if(!workbook)return;const ws=workbook.Sheets[sheetName],host=el("preview");host.replaceChildren();const wrap=document.createElement("div");wrap.className="sheet-wrap";const table=document.createElement("div");table.className="sheet-table";table.innerHTML=XLSX.utils.sheet_to_html(ws,{header:"",footer:""});const generated=table.querySelector("table");if(generated){generated.className="sheet-table";generated.removeAttribute("border");wrap.append(generated)}else wrap.textContent="List se nepodařilo zobrazit.";host.append(wrap);document.querySelectorAll(".sheet-tabs button").forEach(button=>button.classList.toggle("active",button.dataset.sheet===sheetName))}
+function renderWorkbook(bytes){if(typeof XLSX==="undefined")throw new Error("Knihovna pro zobrazení Excelu se nenačetla.");workbook=XLSX.read(bytes,{type:"array",cellStyles:true,cellDates:true});const nonempty=workbook.SheetNames.filter(name=>{const ws=workbook.Sheets[name];return ws&&ws["!ref"]});const host=el("preview");host.replaceChildren();if(!nonempty.length){host.textContent="Soubor neobsahuje zobrazitelný list.";return}if(nonempty.length>1){const tabs=document.createElement("div");tabs.className="sheet-tabs";for(const name of nonempty){const b=document.createElement("button");b.type="button";b.dataset.sheet=name;b.textContent=name;b.onclick=()=>zobrazList(name);tabs.append(b)}host.append(tabs)}zobrazList(nonempty[0])}
+async function otevriList(machine,cislo){currentMachine=machine;currentNumber=cislo;setEditLock(editUnlocked);el("machines").hidden=true;el("folders").hidden=true;el("detail").hidden=false;el("intro").textContent="";el("machinecrumb").textContent=machine;el("foldername").textContent=cislo;el("preview").innerHTML='<div class="message">Načítám seřizovací list…</div>';const d=await call("soubor",{slozka:machine,cislo});if(!d?.base64){workbook=null;el("preview").textContent="Seřizovací list v této složce zatím není.";return}const bytes=Uint8Array.from(atob(d.base64),c=>c.charCodeAt(0));renderWorkbook(bytes);const file=el("file");file.value="";file.accept="."+d.pripona;file.dataset.ext=d.pripona;el("upload").querySelector("label").textContent="Nahradit seřizovací list ("+d.pripona.toUpperCase()+")"}
+el("editlock").onclick=()=>{if(!busy)setEditLock(!editUnlocked)};
+el("return").onclick=()=>run(async()=>{workbook=null;setEditLock(false);el("detail").hidden=true;if(currentMachine)await otevriStroj(currentMachine);else await nactiStroje()});
+el("upload").onsubmit=e=>{e.preventDefault();if(!editUnlocked||!currentMachine||!currentNumber)return;run(async()=>{const file=el("file").files[0];if(!file)throw new Error("Vyberte náhradní soubor.");const ext=file.name.toLowerCase().split(".").pop(),mime=ext==="xlsm"?"application/vnd.ms-excel.sheet.macroEnabled.12":ext==="xlsx"?"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":ext==="xls"?"application/vnd.ms-excel":"";if(!mime||ext!==el("file").dataset.ext)throw new Error("Náhradní list musí mít stejný formát jako stávající soubor ("+el("file").dataset.ext+").");if(file.size>5242880)throw new Error("Maximální velikost je 5 MB.");if(!confirm("Nahradit seřizovací list ve složce "+currentNumber+"? Původní list bude zachován v archivu."))return;const bytes=new Uint8Array(await file.arrayBuffer());let bin="";for(let i=0;i<bytes.length;i+=8192)bin+=String.fromCharCode(...bytes.subarray(i,i+8192));await call("nahrat",{slozka:currentMachine,cislo:currentNumber,mime,base64:btoa(bin),nahradit:true});el("info").textContent="Seřizovací list byl nahrazen.";await otevriList(currentMachine,currentNumber)})};
+supabaseClient.auth.onAuthStateChange(event=>{if(event==="SIGNED_OUT"){document.body.style.display="none";location.replace("login.html")}});
+async function spustit(){try{const{data:prihlaseni,error:chybaPrihlaseni}=await supabaseClient.auth.getSession();if(chybaPrihlaseni||!prihlaseni.session){location.replace("login.html");return}const{data:overeny,error:chybaOvereni}=await supabaseClient.auth.getUser();if(chybaOvereni||!overeny?.user||overeny.user.id!==prihlaseni.session.user.id){location.replace("login.html");return}await overSchvalenyProhlizec();const{data:uzivatel,error:chybaRole}=await supabaseClient.from("uzivatele").select("role").eq("user_id",prihlaseni.session.user.id).maybeSingle();if(chybaRole||uzivatel?.role!=="vedeni"){location.replace("index.html");return}document.body.style.display="block";await run(nactiStroje)}catch(e){console.warn("Přístup do seřizovacích listů zamítnut:",e);location.replace("login.html")}}
 spustit();
 </script>
-</body>
-</html>
+</body></html>
 
