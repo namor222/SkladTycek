@@ -89,7 +89,7 @@ Deno.serve(async (req: Request) => {
     const data = body as Record<string, unknown>;
     const a=data.akce;
     const par=data.parametry as Record<string,unknown>;
-    if(data.metoda!=="POST" || data.cesta!=="/functions/v1/vykresy-bezpecne" || !["seznam","slozka","nahrat","parametry","ulozit-material"].includes(String(a))) return odpoved({chyba:"Nepovolena operace."},403);
+    if(data.metoda!=="POST" || data.cesta!=="/functions/v1/vykresy-bezpecne" || !["seznam","slozka","nahrat","nova_slozka","archiv","archivni_soubor","nastavit_revizi","usporadat_revizni_slozky"].includes(String(a))) return odpoved({chyba:"Nepovolena operace."},403);
     if(a==="seznam" ? par!==null : !par || typeof par!=="object" || typeof par.cislo!=="string" || !/^[0-9]{5}$/.test(par.cislo)) return odpoved({chyba:"Neplatne parametry."},400);
     if (!platnyVerejnyKlic(data.verejny_klic)) return odpoved({ chyba: "Neplatny verejny klic." }, 400);
     const verejnyKlic = {
@@ -146,18 +146,100 @@ Deno.serve(async (req: Request) => {
         return odpoved({overeno:true,data:rows});
       }
       const cislo=String(par.cislo);
-      const {data:folder,error:fe}=await admin.from("vykresy_slozky").select("cislo").eq("cislo",cislo).maybeSingle();
-      if(fe||!folder)return odpoved({chyba:"Slozka neexistuje."},404);
-      if(a==="ulozit-material"){
-        if(typeof par.material!=="string"||!par.material.trim()||par.material.length>500)return odpoved({chyba:"Neplatny material."},400);
-        const {error}=await admin.from("vykresy_parametry").upsert({cislo,material:par.material.trim()},{onConflict:"cislo"});
-        if(error)return odpoved({chyba:"Material nelze ulozit."},500);
+      if(a==="nova_slozka"){
+        const {error}=await admin.from("vykresy_slozky").insert({cislo});
+        if(error)return odpoved({chyba:error.code==="23505"?"Slozka jiz existuje.":"Slozku nelze vytvorit."},409);
         return odpoved({overeno:true});
       }
-      if(a==="parametry"){
-        const {data:udaje,error}=await admin.from("vykresy_parametry").select("cislo,material").eq("cislo",cislo).maybeSingle();
-        if(error)return odpoved({chyba:"Nelze nacist technicke udaje."},500);
-        return odpoved({overeno:true,data:udaje});
+      const {data:folder,error:fe}=await admin.from("vykresy_slozky").select("cislo").eq("cislo",cislo).maybeSingle();
+      if(fe||!folder)return odpoved({chyba:"Slozka neexistuje."},404);
+      const archiveQuery=(columns="*")=>admin.from("technicka_dokumentace_verze").select(columns).eq("typ","vykresy").is("stroj",null).eq("cislo",cislo);
+      const blobBase64=async(blob:Blob)=>{const ab=await blob.arrayBuffer();let bin="";const b=new Uint8Array(ab);for(let i=0;i<b.length;i+=8192)bin+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(bin)};
+      if(a==="archiv"){
+        const {data:rows,error}=await archiveQuery("id,nazev,mime,stav,verze,revize,nahrano_at").order("verze",{ascending:false});
+        if(error)return odpoved({chyba:"Nelze nacist archiv."},500);
+        return odpoved({overeno:true,data:rows??[]});
+      }
+      if(a==="archivni_soubor"){
+        if(typeof par.id!=="string"||!/^[0-9a-f-]{36}$/i.test(par.id))return odpoved({chyba:"Neplatna verze."},400);
+        const {data:v,error}=await archiveQuery("id,nazev,mime,stav,verze,revize,storage_path").eq("id",par.id).maybeSingle();
+        if(error||!v)return odpoved({chyba:"Verze nebyla nalezena."},404);
+        const {data:blob,error:be}=await bucket.download(v.storage_path);
+        if(be||!blob)return odpoved({chyba:"Archivni vykres nelze otevrit."},404);
+        return odpoved({overeno:true,data:{id:v.id,nazev:v.nazev,mime:v.mime,stav:v.stav,verze:v.verze,revize:v.revize,base64:await blobBase64(blob)}});
+      }
+      if(a==="slozka"){
+        const {data:v,error}=await archiveQuery("id,nazev,mime,stav,verze,revize,storage_path").eq("stav","aktualni").maybeSingle();
+        if(error)return odpoved({chyba:"Nelze nacist vykres."},500);
+        if(!v)return odpoved({overeno:true,data:null});
+        const {data:blob,error:be}=await bucket.download(v.storage_path);
+        if(be||!blob)return odpoved({chyba:"Nelze otevrit vykres."},404);
+        return odpoved({overeno:true,data:{id:v.id,nazev:v.nazev,mime:v.mime,stav:v.stav,verze:v.verze,revize:v.revize,base64:await blobBase64(blob)}});
+      }
+      if(a==="nastavit_revizi"){
+        const revision=typeof par.revize==="string"?par.revize:"";
+        if(!/^[0-9]{2}$/.test(revision))return odpoved({chyba:"Revize musi mit dve cislice."},400);
+        const {data:v,error:ve}=await archiveQuery("id,nazev,mime,storage_path,revize,verze").eq("stav","aktualni").maybeSingle();
+        if(ve||!v)return odpoved({chyba:"Aktualni vykres nebyl nalezen."},404);
+        if(v.revize===revision)return odpoved({overeno:true,data:{revize:revision}});
+        const {data:duplicate,error:de}=await archiveQuery("id").eq("revize",revision).maybeSingle();
+        if(de)return odpoved({chyba:"Revizi nelze overit."},500);
+        if(duplicate)return odpoved({chyba:"Tato revize uz existuje."},409);
+        const extByMime:Record<string,string>={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","application/pdf":"pdf"};
+        const ext=extByMime[v.mime];
+        if(!ext)return odpoved({chyba:"Neznamy format vykresu."},400);
+        const folder=cislo+"_REV_"+revision,target=folder+"/"+folder+"."+ext;
+        if(v.storage_path!==target){
+          const {error:moveError}=await bucket.move(v.storage_path,target);
+          if(moveError)return odpoved({chyba:"Soubor nelze presunout do revizni slozky."},409);
+        }
+        const {error:updateError}=await admin.from("technicka_dokumentace_verze").update({storage_path:target,nazev:folder+"."+ext,revize:revision}).eq("id",v.id);
+        if(updateError){if(v.storage_path!==target)await bucket.move(target,v.storage_path);return odpoved({chyba:"Revizi nelze ulozit."},409)}
+        return odpoved({overeno:true,data:{revize:revision,nazev:folder+"."+ext}});
+      }
+      if(a==="usporadat_revizni_slozky"){
+        const {data:versions,error:ve}=await archiveQuery("id,nazev,mime,storage_path,revize,verze").order("verze",{ascending:true});
+        if(ve)return odpoved({chyba:"Archiv nelze nacist."},500);
+        let moved=0;
+        for(const v of versions??[]){
+          if(!v.revize)continue;
+          const ext=({"image/jpeg":"jpg","image/png":"png","image/webp":"webp","application/pdf":"pdf"} as Record<string,string>)[v.mime];
+          if(!ext)continue;
+          const folder=cislo+"_REV_"+v.revize,target=folder+"/"+folder+"."+ext;
+          if(v.storage_path===target)continue;
+          const {error:moveError}=await bucket.move(v.storage_path,target);
+          if(moveError)return odpoved({chyba:"Presun verze "+v.nazev+" selhal."},409);
+          const {error:updateError}=await admin.from("technicka_dokumentace_verze").update({storage_path:target,nazev:folder+"."+ext}).eq("id",v.id);
+          if(updateError){await bucket.move(target,v.storage_path);return odpoved({chyba:"Cesta verze se nepodarila ulozit."},409)}
+          moved++;
+        }
+        return odpoved({overeno:true,data:{presunuto:moved,bez_revize:(versions??[]).filter(v=>!v.revize).length}});
+      }
+      if(a==="nahrat"){
+        const mime=typeof par.mime==="string"?par.mime:"";
+        const extByMime:Record<string,string>={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","application/pdf":"pdf"};
+        const ext=extByMime[mime];
+        if(!ext||typeof par.base64!=="string"||par.base64.length>6990508||typeof par.nahradit!=="boolean"||typeof par.revize!=="string"||!/^[0-9]{2}$/.test(par.revize))return odpoved({chyba:"Zadejte dvoumístnou revizi a platný soubor."},400);
+        let bytes:Uint8Array;try{bytes=Uint8Array.from(atob(par.base64),c=>c.charCodeAt(0))}catch{return odpoved({chyba:"Soubor nelze dekódovat."},400)}
+        const ascii=(n:number,l:number)=>String.fromCharCode(...bytes.slice(n,n+l));
+        const valid=mime==="image/jpeg"?bytes[0]===255&&bytes[1]===216&&bytes[2]===255:mime==="image/png"?[137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v):mime==="image/webp"?ascii(0,4)==="RIFF"&&ascii(8,4)==="WEBP":ascii(0,5)==="%PDF-";
+        if(bytes.length<8||bytes.length>5242880||!valid)return odpoved({chyba:"Neplatny format nebo velikost."},400);
+        const {data:current,error:ce}=await archiveQuery("id,storage_path").eq("stav","aktualni").maybeSingle();
+        if(ce)return odpoved({chyba:"Nelze overit aktualni vykres."},500);
+        if(Boolean(current)!==(par.nahradit===true))return odpoved({chyba:"Stav slozky se zmenil; obnovte stranku."},409);
+        const revision=par.revize;
+        const {data:duplicate,error:de}=await archiveQuery("id").eq("revize",revision).maybeSingle();
+        if(de)return odpoved({chyba:"Nelze overit revizi."},500);
+        if(duplicate)return odpoved({chyba:"Tato revize uz v archivu existuje."},409);
+        const {data:all,error:ae}=await archiveQuery("verze").order("verze",{ascending:false}).limit(1);
+        if(ae)return odpoved({chyba:"Nelze urcit verzi."},500);
+        const verze=(all?.[0]?.verze??0)+1,folder=cislo+"_REV_"+revision,storagePath=folder+"/"+folder+"."+ext,nazev=folder+"."+ext;
+        const {error:ue}=await bucket.upload(storagePath,bytes,{contentType:mime,upsert:false,cacheControl:"0"});
+        if(ue)return odpoved({chyba:"Nahrani selhalo."},409);
+        if(current){const {error:re}=await admin.from("technicka_dokumentace_verze").update({stav:"vyrazeny"}).eq("id",current.id);if(re){await bucket.remove([storagePath]);return odpoved({chyba:"Predchozi revizi se nepodarilo archivovat."},500)}}
+        const {data:saved,error:se}=await admin.from("technicka_dokumentace_verze").insert({typ:"vykresy",stroj:null,cislo,storage_path:storagePath,nazev,mime,stav:"aktualni",verze,revize:revision,nahrano_user:userId}).select("id,nazev,mime,stav,verze,revize,nahrano_at").single();
+        if(se){if(current)await admin.from("technicka_dokumentace_verze").update({stav:"aktualni"}).eq("id",current.id);await bucket.remove([storagePath]);return odpoved({chyba:"Revize se nepodarila ulozit."},409)}
+        return odpoved({overeno:true,data:saved});
       }
       if(a==="slozka"){
         const {data:items,error}=await bucket.list(cislo,{limit:10});
