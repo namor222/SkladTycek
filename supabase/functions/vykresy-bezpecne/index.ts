@@ -89,7 +89,7 @@ Deno.serve(async (req: Request) => {
     const data = body as Record<string, unknown>;
     const a=data.akce;
     const par=data.parametry as Record<string,unknown>;
-    if(data.metoda!=="POST" || data.cesta!=="/functions/v1/vykresy-bezpecne" || !["seznam","slozka","nahrat","nova_slozka","archiv","archivni_soubor","nastavit_revizi","nastavit_aktualni","usporadat_revizni_slozky"].includes(String(a))) return odpoved({chyba:"Nepovolena operace."},403);
+    if(data.metoda!=="POST" || data.cesta!=="/functions/v1/vykresy-bezpecne" || !["seznam","slozka","nahrat","nova_slozka","archiv","archivni_soubor","nastavit_revizi","nastavit_aktualni","odstranit_aktualni","usporadat_revizni_slozky"].includes(String(a))) return odpoved({chyba:"Nepovolena operace."},403);
     if(a==="seznam" ? par!==null : !par || typeof par!=="object" || typeof par.cislo!=="string" || !/^[0-9]{5}$/.test(par.cislo)) return odpoved({chyba:"Neplatne parametry."},400);
     if (!platnyVerejnyKlic(data.verejny_klic)) return odpoved({ chyba: "Neplatny verejny klic." }, 400);
     const verejnyKlic = {
@@ -194,6 +194,26 @@ Deno.serve(async (req: Request) => {
           return odpoved({chyba:"Vybrany vykres se nepodarilo nastavit jako aktualni."},409);
         }
         return odpoved({overeno:true,data:{id:activated.id}});
+      }
+      if(a==="odstranit_aktualni"){
+        if(par.potvrzeno!==true||typeof par.id!=="string"||!/^[0-9a-f-]{36}$/i.test(par.id))return odpoved({chyba:"Potvrzeni nebo identifikator chybi."},400);
+        const {data:v,error:ve}=await archiveQuery("id,nazev,mime,storage_path").eq("id",par.id).eq("stav","aktualni").maybeSingle();
+        if(ve)return odpoved({chyba:"Aktualni vykres nelze overit."},500);
+        if(!v)return odpoved({chyba:"Aktualni vykres nebyl nalezen."},404);
+        const {data:references,error:referenceError}=await admin.from("technicka_dokumentace_verze").select("id").eq("typ","vykresy").is("stroj",null).eq("storage_path",v.storage_path).neq("id",v.id).limit(1);
+        if(referenceError)return odpoved({chyba:"Pouziti souboru nelze overit."},500);
+        if(references?.length)return odpoved({chyba:"Soubor je prirazeny k dalsi verzi a nelze jej odstranit."},409);
+        const {data:backup,error:downloadError}=await bucket.download(v.storage_path);
+        if(downloadError||!backup)return odpoved({chyba:"Soubor ve Storage nelze nacist; nic nebylo smazano."},409);
+        const {error:storageError}=await bucket.remove([v.storage_path]);
+        if(storageError)return odpoved({chyba:"Soubor ze Storage nelze odstranit; evidence zustala zachovana."},409);
+        const {data:deleted,error:deleteError}=await admin.from("technicka_dokumentace_verze").delete().eq("id",v.id).eq("typ","vykresy").is("stroj",null).eq("cislo",cislo).eq("stav","aktualni").select("id").maybeSingle();
+        if(deleteError||!deleted){
+          const {error:restoreError}=await bucket.upload(v.storage_path,backup,{contentType:v.mime,upsert:false,cacheControl:"0"});
+          if(restoreError)console.error("Nepodarilo se obnovit soubor po neuspesnem smazani zaznamu:",restoreError.message);
+          return odpoved({chyba:restoreError?"Smazani zaznamu selhalo a obnoveni souboru vyzaduje zasah spravce.":"Zaznam se mezitim zmenil; soubor byl obnoven."},409);
+        }
+        return odpoved({overeno:true,data:{id:deleted.id,smazano:true}});
       }
       if(a==="nastavit_revizi"){
         const revision=typeof par.revize==="string"?par.revize:"";
