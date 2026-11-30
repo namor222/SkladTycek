@@ -28,6 +28,7 @@ body .page{max-width:1480px;margin-inline:auto}
 body > header,
 body > .hlavicka,
 body > .head,
+body > main .head,
 body > .page > .topbar{
   color:var(--kh-ink);
   background:rgba(255,255,255,.96);
@@ -41,7 +42,8 @@ body > .hlavicka,
 body > .head{padding:14px clamp(16px,3vw,34px);gap:18px}
 body > header h1,
 body > .hlavicka h1,
-body > .head h1{
+body > .head h1,
+body > main .head h1{
   display:flex;
   align-items:center;
   gap:14px;
@@ -53,7 +55,8 @@ body > .head h1{
 }
 body > header h1::before,
 body > .hlavicka h1::before,
-body > .head h1::before{
+body > .head h1::before,
+body > main .head h1::before{
   content:"";
   display:block;
   flex:0 0 42px;
@@ -168,7 +171,6 @@ body > .page{color:var(--kh-text)}
   background:
     radial-gradient(ellipse at 20% 5%,rgba(255,255,255,.95),transparent 42%),
     linear-gradient(145deg,#f7f8f8,#e5e9ea 70%,#f1f3f4)!important;
-  background-image:none!important;
 }
 .login-card{
   width:min(440px,calc(100vw - 32px));
