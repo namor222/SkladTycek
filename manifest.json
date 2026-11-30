@@ -3,8 +3,8 @@
   "short_name": "KovoHladil",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#edf0f1",
-  "theme_color": "#e8ebed",
+  "background_color": "#ffffff",
+  "theme_color": "#101c2c",
   "icons": [
     {
       "src": "./KH_ikona_192.png?v=20261130b",
@@ -18,3 +18,4 @@
     }
   ]
 }
+
