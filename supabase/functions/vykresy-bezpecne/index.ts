@@ -89,7 +89,7 @@ Deno.serve(async (req: Request) => {
     const data = body as Record<string, unknown>;
     const a=data.akce;
     const par=data.parametry as Record<string,unknown>;
-    if(data.metoda!=="POST" || data.cesta!=="/functions/v1/vykresy-bezpecne" || !["seznam","slozka","nahrat","nova_slozka","archiv","archivni_soubor","nastavit_revizi","usporadat_revizni_slozky"].includes(String(a))) return odpoved({chyba:"Nepovolena operace."},403);
+    if(data.metoda!=="POST" || data.cesta!=="/functions/v1/vykresy-bezpecne" || !["seznam","slozka","nahrat","nova_slozka","archiv","archivni_soubor","nastavit_revizi","nastavit_aktualni","usporadat_revizni_slozky"].includes(String(a))) return odpoved({chyba:"Nepovolena operace."},403);
     if(a==="seznam" ? par!==null : !par || typeof par!=="object" || typeof par.cislo!=="string" || !/^[0-9]{5}$/.test(par.cislo)) return odpoved({chyba:"Neplatne parametry."},400);
     if (!platnyVerejnyKlic(data.verejny_klic)) return odpoved({ chyba: "Neplatny verejny klic." }, 400);
     const verejnyKlic = {
@@ -175,6 +175,25 @@ Deno.serve(async (req: Request) => {
         const {data:blob,error:be}=await bucket.download(v.storage_path);
         if(be||!blob)return odpoved({chyba:"Nelze otevrit vykres."},404);
         return odpoved({overeno:true,data:{id:v.id,nazev:v.nazev,mime:v.mime,stav:v.stav,verze:v.verze,revize:v.revize,base64:await blobBase64(blob)}});
+      }
+      if(a==="nastavit_aktualni"){
+        if(typeof par.id!=="string"||!/^[0-9a-f-]{36}$/i.test(par.id))return odpoved({chyba:"Neplatna verze."},400);
+        const {data:target,error:te}=await archiveQuery("id,stav").eq("id",par.id).maybeSingle();
+        if(te)return odpoved({chyba:"Verzi nelze overit."},500);
+        if(!target)return odpoved({chyba:"Verze nebyla nalezena."},404);
+        if(target.stav==="aktualni")return odpoved({overeno:true,data:{id:target.id}});
+        if(target.stav!=="vyrazeny")return odpoved({chyba:"Verze neni vyrazena."},409);
+        const {data:currentVersion,error:ce}=await archiveQuery("id").eq("stav","aktualni").maybeSingle();
+        if(ce||!currentVersion)return odpoved({chyba:"Aktualni vykres nelze overit."},409);
+        const {data:retired,error:re}=await admin.from("technicka_dokumentace_verze").update({stav:"vyrazeny"}).eq("id",currentVersion.id).eq("typ","vykresy").is("stroj",null).eq("cislo",cislo).eq("stav","aktualni").select("id").maybeSingle();
+        if(re||!retired)return odpoved({chyba:"Aktualni stav se mezitim zmenil; obnovte archiv."},409);
+        const {data:activated,error:ae}=await admin.from("technicka_dokumentace_verze").update({stav:"aktualni"}).eq("id",target.id).eq("typ","vykresy").is("stroj",null).eq("cislo",cislo).eq("stav","vyrazeny").select("id").maybeSingle();
+        if(ae||!activated){
+          const {error:rollbackError}=await admin.from("technicka_dokumentace_verze").update({stav:"aktualni"}).eq("id",currentVersion.id).eq("stav","vyrazeny");
+          if(rollbackError)console.error("Nepodarilo se vratit puvodni aktualni vykres:",rollbackError.message);
+          return odpoved({chyba:"Vybrany vykres se nepodarilo nastavit jako aktualni."},409);
+        }
+        return odpoved({overeno:true,data:{id:activated.id}});
       }
       if(a==="nastavit_revizi"){
         const revision=typeof par.revize==="string"?par.revize:"";
