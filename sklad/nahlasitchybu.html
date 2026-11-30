@@ -212,7 +212,7 @@
                 await overSchvalenyProhlizec();
                 const { data: uzivatel, error: chybaRole } = await supabaseClient.from("uzivatele")
                     .select("role").eq("user_id", prihlaseni.session.user.id).maybeSingle();
-                if (chybaRole || !["pracovnik", "vedeni"].includes(uzivatel?.role)) {
+                if (chybaRole || !["pracovnik", "vedeni", "technologie"].includes(uzivatel?.role)) {
                     window.location.replace("material.html");
                     return;
                 }

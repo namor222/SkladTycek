@@ -91,7 +91,7 @@ Deno.serve(async (req: Request) => {
     const data = body as Record<string, unknown>;
     const akce = data.akce;
     const params = data.parametry;
-    const actions = ["seznam", "cisla", "soubor", "nahrat", "nova_slozka", "archiv", "archivni_soubor", "nastavit_aktualni", "odstranit_aktualni", "usporadat_revizni_slozky"];
+    const actions = ["seznam", "cisla", "soubor", "nahrat", "nova_slozka", "archiv", "archivni_soubor", "nastavit_aktualni", "odstranit_aktualni", "odstranit_verzi", "usporadat_revizni_slozky"];
     if (data.metoda !== "POST" || data.cesta !== "/functions/v1/serizovaci-listy-bezpecne" ||
       !actions.includes(String(akce))) return odpoved({ chyba: "Nepovolena operace." }, 403);
     if (akce === "seznam" ? params !== null : !params || typeof params !== "object" || Array.isArray(params)) {
@@ -127,7 +127,7 @@ Deno.serve(async (req: Request) => {
         return odpoved({ chyba: "Nespravny podpis." }, 403);
       }
       const { data: profil, error: roleError } = await admin.from("uzivatele").select("role").eq("user_id", userId).maybeSingle();
-      if (roleError || profil?.role !== "vedeni") return odpoved({ chyba: "Pouze vedeni." }, 403);
+      if (roleError || !["vedeni", "technologie"].includes(profil?.role ?? "")) return odpoved({ chyba: "Pouze vedeni nebo technologie." }, 403);
       const bucket = admin.storage.from("serizovaci-listy");
       if (akce === "seznam") {
         const { data: rows, error } = await admin.from("serizovaci_listy_slozky")
@@ -215,9 +215,10 @@ Deno.serve(async (req: Request) => {
         }
         return odpoved({overeno:true,data:{id:activated.id}});
       }
-      if(akce==="odstranit_aktualni"){
+      if(akce==="odstranit_aktualni"||akce==="odstranit_verzi"){
+        const allowedStatuses=akce==="odstranit_aktualni"?["aktualni"]:["aktualni","vyrazeny"];
         if(p.potvrzeno!==true||typeof p.id!=="string"||!/^[0-9a-f-]{36}$/i.test(p.id))return odpoved({chyba:"Potvrzeni nebo identifikator chybi."},400);
-        const {data:v,error:ve}=await archiveQuery("id,nazev,mime,storage_path").eq("id",p.id).eq("stav","aktualni").maybeSingle();
+        const {data:v,error:ve}=await archiveQuery("id,nazev,mime,storage_path").eq("id",p.id).in("stav",allowedStatuses).maybeSingle();
         if(ve)return odpoved({chyba:"Aktualni dokument nelze overit."},500);
         if(!v)return odpoved({chyba:"Aktualni dokument nebyl nalezen."},404);
         const {data:references,error:referenceError}=await admin.from("technicka_dokumentace_verze").select("id").eq("typ","serizovaci-listy").eq("storage_path",v.storage_path).neq("id",v.id).limit(1);
@@ -227,7 +228,7 @@ Deno.serve(async (req: Request) => {
         if(downloadError||!backup)return odpoved({chyba:"Soubor ve Storage nelze nacist; nic nebylo smazano."},409);
         const {error:storageError}=await bucket.remove([v.storage_path]);
         if(storageError)return odpoved({chyba:"Soubor ze Storage nelze odstranit; evidence zustala zachovana."},409);
-        const {data:deleted,error:deleteError}=await admin.from("technicka_dokumentace_verze").delete().eq("id",v.id).eq("typ","serizovaci-listy").eq("stroj",machine).eq("cislo",cislo).eq("stav","aktualni").select("id").maybeSingle();
+        const {data:deleted,error:deleteError}=await admin.from("technicka_dokumentace_verze").delete().eq("id",v.id).eq("typ","serizovaci-listy").eq("stroj",machine).eq("cislo",cislo).in("stav",allowedStatuses).select("id").maybeSingle();
         if(deleteError||!deleted){
           const {error:restoreError}=await bucket.upload(v.storage_path,backup,{contentType:v.mime,upsert:false,cacheControl:"0"});
           if(restoreError)console.error("Nepodarilo se obnovit soubor po neuspesnem smazani zaznamu:",restoreError.message);

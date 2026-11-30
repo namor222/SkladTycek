@@ -359,7 +359,7 @@ Deno.serve(async (req: Request) => {
       }
 
       if (jeNahlasitChybu) {
-        if (zamestnanec.role !== "pracovnik") {
+        if (!["pracovnik", "technologie"].includes(zamestnanec.role)) {
           return odpoved({ chyba: "Hlaseni muze vytvorit pouze pracovnik." }, 403);
         }
         const vstup = hlaseni as { material_id: number; poznamka: string };
@@ -757,3 +757,5 @@ Deno.serve(async (req: Request) => {
     } catch { return odpoved({ chyba: "Nelze overit podpis." }, 400); }
   } catch { return odpoved({ chyba: "Neplatny pozadavek." }, 400); }
 });
+
+
