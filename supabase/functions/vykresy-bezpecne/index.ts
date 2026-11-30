@@ -89,7 +89,7 @@ Deno.serve(async (req: Request) => {
     const data = body as Record<string, unknown>;
     const a=data.akce;
     const par=data.parametry as Record<string,unknown>;
-    if(data.metoda!=="POST" || data.cesta!=="/functions/v1/vykresy-bezpecne" || !["seznam","slozka","nahrat","nova_slozka","archiv","archivni_soubor","nastavit_revizi","nastavit_aktualni","odstranit_aktualni","usporadat_revizni_slozky"].includes(String(a))) return odpoved({chyba:"Nepovolena operace."},403);
+    if(data.metoda!=="POST" || data.cesta!=="/functions/v1/vykresy-bezpecne" || !["seznam","slozka","nahrat","nova_slozka","archiv","archivni_soubor","nastavit_revizi","nastavit_aktualni","odstranit_aktualni","odstranit_verzi","usporadat_revizni_slozky"].includes(String(a))) return odpoved({chyba:"Nepovolena operace."},403);
     if(a==="seznam" ? par!==null : !par || typeof par!=="object" || typeof par.cislo!=="string" || !/^[0-9]{5}$/.test(par.cislo)) return odpoved({chyba:"Neplatne parametry."},400);
     if (!platnyVerejnyKlic(data.verejny_klic)) return odpoved({ chyba: "Neplatny verejny klic." }, 400);
     const verejnyKlic = {
@@ -138,7 +138,7 @@ Deno.serve(async (req: Request) => {
       if (!platny) return odpoved({ chyba: "Nespravny podpis." }, 403);
 
       const {data:profil,error:roleError}=await admin.from("uzivatele").select("role").eq("user_id",userId).maybeSingle();
-      if(roleError||profil?.role!=="vedeni") return odpoved({chyba:"Pouze vedeni."},403);
+      if(roleError||!["vedeni","technologie"].includes(profil?.role??"")) return odpoved({chyba:"Pouze vedeni nebo technologie."},403);
       const bucket=admin.storage.from("vykresy");
       if(a==="seznam"){
         const {data:rows,error}=await admin.from("vykresy_slozky").select("cislo").order("cislo").limit(10000);
@@ -200,9 +200,10 @@ Deno.serve(async (req: Request) => {
         }
         return odpoved({overeno:true,data:{id:activated.id}});
       }
-      if(a==="odstranit_aktualni"){
+      if(a==="odstranit_aktualni"||a==="odstranit_verzi"){
+        const allowedStatuses=a==="odstranit_aktualni"?["aktualni"]:["aktualni","vyrazeny"];
         if(par.potvrzeno!==true||typeof par.id!=="string"||!/^[0-9a-f-]{36}$/i.test(par.id))return odpoved({chyba:"Potvrzeni nebo identifikator chybi."},400);
-        const {data:v,error:ve}=await archiveQuery("id,nazev,mime,storage_path").eq("id",par.id).eq("stav","aktualni").maybeSingle();
+        const {data:v,error:ve}=await archiveQuery("id,nazev,mime,storage_path").eq("id",par.id).in("stav",allowedStatuses).maybeSingle();
         if(ve)return odpoved({chyba:"Aktualni vykres nelze overit."},500);
         if(!v)return odpoved({chyba:"Aktualni vykres nebyl nalezen."},404);
         const {data:references,error:referenceError}=await admin.from("technicka_dokumentace_verze").select("id").eq("typ","vykresy").is("stroj",null).eq("storage_path",v.storage_path).neq("id",v.id).limit(1);
@@ -212,7 +213,7 @@ Deno.serve(async (req: Request) => {
         if(downloadError||!backup)return odpoved({chyba:"Soubor ve Storage nelze nacist; nic nebylo smazano."},409);
         const {error:storageError}=await bucket.remove([v.storage_path]);
         if(storageError)return odpoved({chyba:"Soubor ze Storage nelze odstranit; evidence zustala zachovana."},409);
-        const {data:deleted,error:deleteError}=await admin.from("technicka_dokumentace_verze").delete().eq("id",v.id).eq("typ","vykresy").is("stroj",null).eq("cislo",cislo).eq("stav","aktualni").select("id").maybeSingle();
+        const {data:deleted,error:deleteError}=await admin.from("technicka_dokumentace_verze").delete().eq("id",v.id).eq("typ","vykresy").is("stroj",null).eq("cislo",cislo).in("stav",allowedStatuses).select("id").maybeSingle();
         if(deleteError||!deleted){
           const {error:restoreError}=await bucket.upload(v.storage_path,backup,{contentType:v.mime,upsert:false,cacheControl:"0"});
           if(restoreError)console.error("Nepodarilo se obnovit soubor po neuspesnem smazani zaznamu:",restoreError.message);
