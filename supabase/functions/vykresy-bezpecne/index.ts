@@ -184,7 +184,12 @@ Deno.serve(async (req: Request) => {
         if(target.stav==="aktualni")return odpoved({overeno:true,data:{id:target.id}});
         if(target.stav!=="vyrazeny")return odpoved({chyba:"Verze neni vyrazena."},409);
         const {data:currentVersion,error:ce}=await archiveQuery("id").eq("stav","aktualni").maybeSingle();
-        if(ce||!currentVersion)return odpoved({chyba:"Aktualni vykres nelze overit."},409);
+        if(ce)return odpoved({chyba:"Aktualni vykres nelze overit."},500);
+        if(!currentVersion){
+          const {data:activated,error:ae}=await admin.from("technicka_dokumentace_verze").update({stav:"aktualni"}).eq("id",target.id).eq("typ","vykresy").is("stroj",null).eq("cislo",cislo).eq("stav","vyrazeny").select("id").maybeSingle();
+          if(ae||!activated)return odpoved({chyba:"Vybrany vykres se nepodarilo nastavit jako aktualni."},409);
+          return odpoved({overeno:true,data:{id:activated.id}});
+        }
         const {data:retired,error:re}=await admin.from("technicka_dokumentace_verze").update({stav:"vyrazeny"}).eq("id",currentVersion.id).eq("typ","vykresy").is("stroj",null).eq("cislo",cislo).eq("stav","aktualni").select("id").maybeSingle();
         if(re||!retired)return odpoved({chyba:"Aktualni stav se mezitim zmenil; obnovte archiv."},409);
         const {data:activated,error:ae}=await admin.from("technicka_dokumentace_verze").update({stav:"aktualni"}).eq("id",target.id).eq("typ","vykresy").is("stroj",null).eq("cislo",cislo).eq("stav","vyrazeny").select("id").maybeSingle();
