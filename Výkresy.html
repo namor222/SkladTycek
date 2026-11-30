@@ -131,7 +131,7 @@ async function call(akce,parametry=null){
  const otisk=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
  const podpis=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},par.privateKey,new TextEncoder().encode(vyzva.vyzva+":vykresy-bezpecne:v2:"+otisk));
  const {data,error}=await supabaseClient.functions.invoke("vykresy-bezpecne",{body:{...prikaz,verejny_klic:verejnyKlic,vyzva_id:vyzva.vyzva_id,podpis:kodujBase64url(podpis)}});
- if(error||data?.overeno!==true)throw new Error("Operace se nezdařila. Zkontrolujte přístup a připojení.");
+ if(error||data?.overeno!==true)throw new Error(data?.chyba||"Operace se nezdařila. Zkontrolujte přístup a připojení.");
  return data.data;
 }
 let pdfTask=null;
