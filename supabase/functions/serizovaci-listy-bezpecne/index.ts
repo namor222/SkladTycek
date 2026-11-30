@@ -91,7 +91,7 @@ Deno.serve(async (req: Request) => {
     const data = body as Record<string, unknown>;
     const akce = data.akce;
     const params = data.parametry;
-    const actions = ["seznam", "cisla", "soubor", "nahrat", "nova_slozka", "archiv", "archivni_soubor", "usporadat_revizni_slozky"];
+    const actions = ["seznam", "cisla", "soubor", "nahrat", "nova_slozka", "archiv", "archivni_soubor", "nastavit_aktualni", "odstranit_aktualni", "usporadat_revizni_slozky"];
     if (data.metoda !== "POST" || data.cesta !== "/functions/v1/serizovaci-listy-bezpecne" ||
       !actions.includes(String(akce))) return odpoved({ chyba: "Nepovolena operace." }, 403);
     if (akce === "seznam" ? params !== null : !params || typeof params !== "object" || Array.isArray(params)) {
@@ -190,6 +190,50 @@ Deno.serve(async (req: Request) => {
         const {data:blob,error:be}=await bucket.download(v.storage_path);
         if(be||!blob)return odpoved({chyba:"serizovaci list nelze nacist."},404);
         return odpoved({overeno:true,data:{cislo,pripona:v.storage_path.split(".").pop()!.toLowerCase(),mime:v.mime,nazev:v.nazev,verze:v.verze,revize:v.revize,base64:await blobBase64(blob)}});
+      }
+      if(akce==="nastavit_aktualni"){
+        if(typeof p.id!=="string"||!/^[0-9a-f-]{36}$/i.test(p.id))return odpoved({chyba:"Neplatna verze."},400);
+        const {data:target,error:te}=await archiveQuery("id,stav,nazev").eq("id",p.id).maybeSingle();
+        if(te)return odpoved({chyba:"Verzi nelze overit."},500);
+        if(!target)return odpoved({chyba:"Verze nebyla nalezena."},404);
+        if(target.stav==="aktualni")return odpoved({overeno:true,data:{id:target.id}});
+        if(target.stav!=="vyrazeny")return odpoved({chyba:"Verze neni vyrazena."},409);
+        const {data:currentVersion,error:ce}=await archiveQuery("id").eq("stav","aktualni").maybeSingle();
+        if(ce)return odpoved({chyba:"Aktualni dokument nelze overit."},500);
+        if(!currentVersion){
+          const {data:activated,error:ae}=await admin.from("technicka_dokumentace_verze").update({stav:"aktualni"}).eq("id",target.id).eq("typ","serizovaci-listy").eq("stroj",machine).eq("cislo",cislo).eq("stav","vyrazeny").select("id").maybeSingle();
+          if(ae||!activated)return odpoved({chyba:"Vybrany dokument se nepodarilo nastavit jako aktualni."},409);
+          return odpoved({overeno:true,data:{id:activated.id}});
+        }
+        const {data:retired,error:re}=await admin.from("technicka_dokumentace_verze").update({stav:"vyrazeny"}).eq("id",currentVersion.id).eq("typ","serizovaci-listy").eq("stroj",machine).eq("cislo",cislo).eq("stav","aktualni").select("id").maybeSingle();
+        if(re||!retired)return odpoved({chyba:"Aktualni stav se mezitim zmenil; obnovte archiv."},409);
+        const {data:activated,error:ae}=await admin.from("technicka_dokumentace_verze").update({stav:"aktualni"}).eq("id",target.id).eq("typ","serizovaci-listy").eq("stroj",machine).eq("cislo",cislo).eq("stav","vyrazeny").select("id").maybeSingle();
+        if(ae||!activated){
+          const {error:rollbackError}=await admin.from("technicka_dokumentace_verze").update({stav:"aktualni"}).eq("id",currentVersion.id).eq("stav","vyrazeny");
+          if(rollbackError)console.error("Nepodarilo se vratit puvodni aktualni dokument:",rollbackError.message);
+          return odpoved({chyba:"Vybrany dokument se nepodarilo nastavit jako aktualni."},409);
+        }
+        return odpoved({overeno:true,data:{id:activated.id}});
+      }
+      if(akce==="odstranit_aktualni"){
+        if(p.potvrzeno!==true||typeof p.id!=="string"||!/^[0-9a-f-]{36}$/i.test(p.id))return odpoved({chyba:"Potvrzeni nebo identifikator chybi."},400);
+        const {data:v,error:ve}=await archiveQuery("id,nazev,mime,storage_path").eq("id",p.id).eq("stav","aktualni").maybeSingle();
+        if(ve)return odpoved({chyba:"Aktualni dokument nelze overit."},500);
+        if(!v)return odpoved({chyba:"Aktualni dokument nebyl nalezen."},404);
+        const {data:references,error:referenceError}=await admin.from("technicka_dokumentace_verze").select("id").eq("typ","serizovaci-listy").eq("storage_path",v.storage_path).neq("id",v.id).limit(1);
+        if(referenceError)return odpoved({chyba:"Pouziti souboru nelze overit."},500);
+        if(references?.length)return odpoved({chyba:"Soubor je prirazeny k dalsi verzi a nelze jej odstranit."},409);
+        const {data:backup,error:downloadError}=await bucket.download(v.storage_path);
+        if(downloadError||!backup)return odpoved({chyba:"Soubor ve Storage nelze nacist; nic nebylo smazano."},409);
+        const {error:storageError}=await bucket.remove([v.storage_path]);
+        if(storageError)return odpoved({chyba:"Soubor ze Storage nelze odstranit; evidence zustala zachovana."},409);
+        const {data:deleted,error:deleteError}=await admin.from("technicka_dokumentace_verze").delete().eq("id",v.id).eq("typ","serizovaci-listy").eq("stroj",machine).eq("cislo",cislo).eq("stav","aktualni").select("id").maybeSingle();
+        if(deleteError||!deleted){
+          const {error:restoreError}=await bucket.upload(v.storage_path,backup,{contentType:v.mime,upsert:false,cacheControl:"0"});
+          if(restoreError)console.error("Nepodarilo se obnovit soubor po neuspesnem smazani zaznamu:",restoreError.message);
+          return odpoved({chyba:restoreError?"Smazani zaznamu selhalo a obnoveni souboru vyzaduje zasah spravce.":"Zaznam se mezitim zmenil; soubor byl obnoven."},409);
+        }
+        return odpoved({overeno:true,data:{id:deleted.id,smazano:true}});
       }
       if(akce==="usporadat_revizni_slozky"){
         const {data:versions,error:ve}=await archiveQuery("id,nazev,mime,storage_path,verze").order("verze",{ascending:true});
