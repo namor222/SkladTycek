@@ -140,7 +140,7 @@ const {data:overeny,error:chybaOvereni}=await supabaseClient.auth.getUser();
 if(chybaOvereni||!overeny?.user||overeny.user.id!==prihlaseni.session.user.id){location.replace("login.html");return;}
 await overSchvalenyProhlizec();
 const {data:uzivatel,error:chybaRole}=await supabaseClient.from("uzivatele").select("role").eq("user_id",prihlaseni.session.user.id).maybeSingle();
-if(chybaRole||uzivatel?.role!=="vedeni"){location.replace("index.html");return;}
+if(chybaRole||!["vedeni","technologie"].includes(uzivatel?.role??"")){location.replace("index.html");return;}
 await nactiSlozky();
 document.body.style.display="block";
 }catch(chyba){console.warn("Přístup do doplňkové dokumentace zamítnut:",chyba);location.replace("login.html");}
