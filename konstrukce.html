@@ -80,10 +80,10 @@ figcaption{padding:10px 3px 2px;color:var(--muted);font-size:14px;line-height:1.
 <select id="unit"><option value="mm">Metrické (mm)</option><option value="inch">Palcové (inch / TPI)</option></select>
 </label>
 <label class="field"><span id="diameter-label">Efektivní průměr závitu d₂ (mm)</span>
-<input id="diameter" type="number" min="0.000001" step="any" value="19" required>
+<input id="diameter" type="number" min="0.000001" step="any" required>
 <span class="field-help">Zadejte efektivní průměr závitu.</span></label>
 <label class="field"><span id="pitch-label">Stoupání závitu P (mm)</span>
-<input id="pitch" type="number" min="0.000001" step="any" value="1.5" required>
+<input id="pitch" type="number" min="0.000001" step="any" required>
 <span class="field-help" id="pitch-help">Metrické stoupání zadejte v milimetrech.</span></label>
 <label class="field">Směr závitu
 <select id="thread-direction"><option value="pravy">Pravý</option><option value="levy">Levý</option></select>
@@ -198,7 +198,6 @@ function otevriDatabaziProhlizece() {
 
 
 
-function kodujBase64url(buffer){let text="";for(const byte of new Uint8Array(buffer))text+=String.fromCharCode(byte);return btoa(text).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");}
 async function volajChranenouOperaci(akce,parametry){
   const {par,verejnyKlic}=await nactiExistujiciKlic();
   const command={akce,metoda:"POST",cesta:"/functions/v1/konstrukce-bezpecne",parametry};
@@ -215,13 +214,15 @@ async function volajChranenouOperaci(akce,parametry){
   if(data?.overeno!==true)throw new Error("Požadavek nebyl ověřen.");
   return data.data;
 }
+let appData=null;
 function nastavJednotky(){
- const inch=document.getElementById("unit").value==="inch";
+ const unit=document.getElementById("unit").value,inch=unit==="inch";
  document.getElementById("diameter-label").textContent="Efektivní průměr závitu d₂ ("+(inch?"inch":"mm")+")";
  document.getElementById("pitch-label").textContent=inch?"Počet závitů na palec (TPI)":"Stoupání závitu P (mm)";
  document.getElementById("pitch-help").textContent=inch?"Zadejte počet závitů na palec; aplikace použije stoupání 1/TPI.":"Metrické stoupání zadejte v milimetrech.";
- document.getElementById("diameter").value=inch?"4":"19";
- document.getElementById("pitch").value=inch?"5":"1.5";
+ const example=appData?.priklady?.[unit];
+ document.getElementById("diameter").value=example?.d2??"";
+ document.getElementById("pitch").value=example?.stoupani??"";
 }
 function zformatujUhel(value){return Number(value).toLocaleString("cs-CZ",{minimumFractionDigits:0,maximumFractionDigits:4})+"°";}
 function vytvorPoznamky(items){
@@ -240,13 +241,14 @@ function zobrazObrazky(items){
 async function nactiObsah(){
  const {aplikace,obrazky}=await volajChranenouOperaci("nacti",null);
  if(!aplikace)throw new Error("Aplikace nebyla nalezena.");
+ appData=aplikace;
  document.getElementById("app-category").textContent=aplikace.kategorie;
  document.getElementById("app-title").textContent=aplikace.nazev;
  document.getElementById("app-description").textContent=aplikace.popis;
  document.getElementById("app-instructions").textContent=aplikace.navod;
  document.getElementById("formula").textContent=aplikace.rovnice;
  document.getElementById("explanation").textContent=aplikace.vysvetleni;
- vytvorPoznamky(aplikace.poznamky);zobrazObrazky(obrazky);
+ vytvorPoznamky(aplikace.poznamky);zobrazObrazky(obrazky);nastavJednotky();
 }
 function otevriAplikaci(){
  document.getElementById("categories").classList.add("hidden");
