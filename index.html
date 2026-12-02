@@ -445,6 +445,41 @@
         }
 
 
+        .role-hidden {
+            display: none !important;
+        }
+
+        .menu-card--placeholder {
+            cursor: default;
+            user-select: none;
+        }
+
+        .menu-card--placeholder:hover {
+            transform: none;
+            border-color: rgba(208, 216, 226, 0.92);
+            box-shadow: 0 8px 24px rgba(16, 24, 40, 0.10);
+        }
+
+        .menu-card--placeholder .menu-arrow {
+            color: #667085;
+            font-size: 24px;
+        }
+
+        .order-icon {
+            align-items: center !important;
+        }
+
+        .order-icon svg {
+            display: block;
+            width: 48px;
+            height: 48px;
+            fill: none;
+            stroke: #1688ed;
+            stroke-width: 3;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
         /* =========================================================
            IKONA SKLADU
         ========================================================= */
@@ -1035,7 +1070,7 @@
                 </a>
 
                 <!-- SKLAD VÝROBKŮ -->
-                <a href="Skladvýrobků.html" id="skladVyrobkuLink" class="menu-card" style="display: none;">
+                <a href="Skladvýrobků.html" id="skladVyrobkuLink" class="menu-card role-hidden">
                     <div class="warehouse-icon" aria-hidden="true">
                         <span class="bar-1"></span>
                         <span class="bar-2"></span>
@@ -1045,6 +1080,20 @@
                     <p class="menu-description">Evidence a správa skladových výrobků</p>
                     <span class="menu-arrow" aria-hidden="true">→</span>
                 </a>
+
+                <!-- OBJEDNÁVKY: zatím pouze vizuální položka bez odkazu -->
+                <div class="menu-card menu-card--placeholder" aria-disabled="true" aria-label="Objednávky – připravujeme">
+                    <div class="warehouse-icon order-icon" aria-hidden="true">
+                        <svg viewBox="0 0 64 64" focusable="false">
+                            <path d="M7 11h7l7 31h30l6-21H18"></path>
+                            <circle cx="27" cy="51" r="3"></circle>
+                            <circle cx="47" cy="51" r="3"></circle>
+                        </svg>
+                    </div>
+                    <h2 class="menu-title">Objednávky</h2>
+                    <p class="menu-description">Připravujeme</p>
+                    <span class="menu-arrow" aria-hidden="true">•••</span>
+                </div>
 
 
                 <!--
@@ -1197,7 +1246,7 @@
                     .eq("user_id", data.session.user.id)
                     .maybeSingle();
                 if (!chybaRole && uzivatel?.role === "vedeni") {
-                    document.getElementById("skladVyrobkuLink").style.display = "flex";
+                    document.getElementById("skladVyrobkuLink").classList.remove("role-hidden");
                 }
                 document.body.style.display = "block";
             } catch (error) {
