@@ -6,144 +6,261 @@
 <link rel="icon" href="./favicon.ico?v=20261130b">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-:root{--bg:#f4f7fb;--line:#dfe7f0;--text:#071a38;--blue:#1688f5;--muted:#6f8097}
+:root{--bg:#f4f7fb;--line:#dfe7f0;--text:#071a38;--blue:#1688f5;--muted:#6f8097;--gold:#cc911c;--green:#167945}
 *{box-sizing:border-box}
 body{display:none;margin:0;min-height:100vh;background:var(--bg);color:var(--text);font-family:Arial,Helvetica,sans-serif;padding:24px 28px 38px}
 header{width:min(1450px,100%);min-height:74px;margin:0 auto 18px;padding:0;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px}
 header h1{font-size:32px;font-weight:800;margin:0}
-.back{min-height:48px;padding:0 20px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #d6e0eb;border-radius:10px;background:white;color:var(--text);font-weight:800;font-size:15px;text-decoration:none}
+.back{min-height:44px;padding:0 18px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #d6e0eb;border-radius:10px;background:white;color:var(--text);font-weight:800;font-size:15px;text-decoration:none;cursor:pointer}
 .back:hover{background:#edf5ff;border-color:#b8d4ef}
 main{width:min(1450px,100%);margin:auto}
-.intro{margin:0 0 23px;color:var(--muted);font-size:15px;line-height:1.6}
-.menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.tile{--accent:#1688ef;position:relative;display:grid;grid-template-columns:75px 1fr 34px;align-items:center;min-height:112px;padding:19px 22px 19px 27px;background:rgba(255,255,255,.94);border:1px solid #dce4ec;border-radius:9px;box-shadow:0 7px 22px rgba(24,45,72,.09);overflow:hidden;gap:0}
-.tile:before{content:"";position:absolute;top:0;left:0;width:6px;height:100%;background:var(--accent)}
-.tile .symbol{width:56px;height:56px;display:flex;align-items:center;justify-content:center;color:var(--accent)}
-.tile svg{width:46px;height:46px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
-.tile h2{font-size:19px;font-weight:800;margin:0 0 7px}
-.tile p{font-size:14px;color:var(--muted);line-height:1.45;margin:0}
-.tile .arrow{font-size:30px;color:#b7c5d4;justify-self:end}
-.status{display:inline-block;margin-top:9px;font-weight:800;font-size:11px;letter-spacing:.04em;color:#6f8097}
-@media(max-width:900px){body{padding:12px 10px 28px}header{min-height:58px;margin-bottom:12px}header h1{font-size:21px}.back{min-height:40px;padding:0 12px;font-size:13px}}
-@media(max-width:680px){.menu{grid-template-columns:1fr}.tile{grid-template-columns:62px 1fr 22px;padding:16px 15px 16px 20px}.tile .symbol{width:48px;height:48px}.tile svg{width:40px;height:40px}.tile h2{font-size:18px}}
-.drawing-link{display:block;text-decoration:none;color:inherit}.drawing-link:hover .tile{background:#edf5ff;border-color:#b8d4ef}.folders{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,180px));gap:18px}.folder{display:flex;flex-direction:column;align-items:center;gap:12px;padding:22px 12px;border:1px solid transparent;border-radius:12px;background:transparent;color:var(--text);font:inherit;cursor:pointer}.folder svg{width:96px;height:80px;filter:drop-shadow(0 3px 3px #0002)}.folder:hover,.folder:focus-visible{background:#e5effb;border-color:#b8d4ef}.folder strong{font-size:17px}#detail{padding-top:8px}button.back{cursor:pointer}@media(max-width:480px){.folders{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}</style>
+.intro{margin:0 0 18px;color:var(--muted);font-size:15px;line-height:1.6}
+.status{min-height:24px;color:var(--muted);margin:8px 0}
+.tree-panel,.product-panel{background:white;border:1px solid var(--line);border-radius:16px;padding:20px 24px}
+.tree{display:flex;flex-direction:column;gap:4px}
+.tree-branch{margin-left:34px}
+.tree-summary,.tree-product{min-height:44px;display:flex;align-items:center;gap:12px;padding:6px 8px;border:0;border-radius:8px;background:transparent;color:var(--text);font:inherit;text-align:left}
+.tree-summary{cursor:pointer;list-style:none}
+.tree-summary::-webkit-details-marker{display:none}
+.tree-summary:hover,.tree-product:hover{background:#f1f6fc}
+.tree-summary::before{content:"⌄";display:inline-block;width:16px;font-size:19px;color:#222;transform:rotate(-90deg)}
+details[open]>.tree-summary::before{transform:none}
+.folder-icon{width:26px;height:24px;flex:0 0 26px;color:var(--gold)}
+.tree-summary strong{font-size:18px;font-weight:700}
+.tree-product{width:100%;cursor:pointer;padding-left:44px;font-size:17px}
+.file-icon{width:20px;height:22px;flex:0 0 20px;color:#666}
+.empty-child{margin:2px 0 8px 56px;color:var(--muted);font-size:14px}
+.product-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px}
+.product-heading h2{margin:0;font-size:23px}
+.photo-frame{display:grid;place-items:center;min-height:180px;padding:12px;background:#f7f9fc;border:1px solid var(--line);border-radius:12px}
+.photo-frame img{display:block;max-width:100%;max-height:70vh;object-fit:contain}
+.no-photo{color:var(--muted);padding:26px}
+.edit-row{display:flex;align-items:center;gap:12px;margin-top:16px}
+.lock-button{width:48px;height:46px;padding:0;font-size:20px}
+.upload-form{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:14px;padding:14px;background:#f7f9fc;border:1px solid var(--line);border-radius:12px}
+.upload-form input{max-width:100%}
+.upload-status{flex-basis:100%;margin:0;color:var(--muted);font-size:14px}
+button:disabled{opacity:.55;cursor:wait}
+#detail[hidden],#uploadForm[hidden]{display:none}
+@media(max-width:680px){body{padding:12px 10px 28px}header{min-height:58px;margin-bottom:12px}header h1{font-size:22px}.tree-panel,.product-panel{padding:15px 11px}.tree-branch{margin-left:20px}.tree-summary strong{font-size:16px}.tree-product{font-size:15px;padding-left:32px}.product-heading h2{font-size:19px}}
+</style>
 </head>
 <body>
-<header><h1>Nástroje</h1><a class="back" href="technologie.html">← ZPĚT</a></header><main><p class="intro">Vyberte složku nástrojů nebo číslo výrobku.</p><section id="folders" class="folders" aria-label="Složky strojů"></section><section id="detail" hidden><button type="button" class="back" id="return">← Složky</button><h2 id="foldername"></h2><p class="intro">Složka je zatím prázdná.</p></section></main>
+<header><h1>Nástroje</h1><a class="back" href="technologie.html?v=techfix-20261201">← ZPĚT</a></header>
+<main>
+<p class="intro">Vyberte složku nástrojů a následně konkrétní produkt.</p>
+<p id="info" class="status" role="status" aria-live="polite"></p>
+<section class="tree-panel" id="treePanel"><div id="folders" class="tree" aria-label="Složky nástrojů"></div></section>
+<section class="product-panel" id="detail" hidden>
+  <div class="product-heading"><h2 id="productName"></h2><button class="back" id="return" type="button">← Složky</button></div>
+  <div class="photo-frame" id="photoFrame"></div>
+  <div class="edit-row"><button class="back lock-button" id="unlock" type="button" aria-label="Odemknout nahrání fotografie" aria-pressed="false" title="Odemknout nahrání fotografie">🔒</button><span id="lockStatus">Nahrání fotografie je uzamčeno.</span></div>
+  <form class="upload-form" id="uploadForm" hidden>
+    <input type="file" id="photoFile" accept="image/jpeg,image/png,image/webp" aria-label="Vybrat fotografii">
+    <button class="back" id="uploadButton" type="submit">Nahrát fotografii</button>
+    <p class="upload-status" id="uploadStatus" role="status" aria-live="polite">Povolené jsou JPG, PNG nebo WebP do 5 MB.</p>
+  </form>
+</section>
+</main>
 <script>
 const SUPABASE_URL="https://gmawlmsizglrnjmjegmx.supabase.co";
 const SUPABASE_KEY="sb_publishable_vR83XyBMZWGM5r7pf8GizA_AWRmgM9i";
+const FUNCTION_PATH="/functions/v1/nastroje-bezpecne";
+const MAX_FILE_BYTES=5*1024*1024;
 const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-        function otevriDatabaziProhlizece() {
-            return new Promise((resolve, reject) => {
-                const request = indexedDB.open("kovohladil-prohlizec", 1);
-                request.onupgradeneeded = () => {
-                    const db = request.result;
-                    if (!db.objectStoreNames.contains("klice")) {
-                        db.createObjectStore("klice");
-                    }
-                };
-                request.onsuccess = () => resolve(request.result);
-                request.onerror = () => reject(request.error);
-            });
-        }
+let keyPair=null;
+let publicKey=null;
+let rows=[];
+let selectedProduct=null;
+let unlocked=false;
 
-        async function nactiExistujiciKlic() {
-            if (!window.isSecureContext || !crypto.subtle || !window.indexedDB) {
-                throw new Error("Prohlížeč nepodporuje bezpečné ověření.");
-            }
-            const db = await otevriDatabaziProhlizece();
-            try {
-                const par = await new Promise((resolve, reject) => {
-                    const tx = db.transaction("klice", "readonly");
-                    const request = tx.objectStore("klice").get("identita");
-                    request.onsuccess = () => resolve(request.result || null);
-                    request.onerror = () => reject(request.error);
-                });
-                if (!par?.privateKey || !par?.publicKey) {
-                    throw new Error("V tomto prohlížeči není uložen schválený klíč.");
-                }
-                const jwk = await crypto.subtle.exportKey("jwk", par.publicKey);
-                return {
-                    par,
-                    verejnyKlic: { kty: "EC", crv: "P-256", x: jwk.x, y: jwk.y }
-                };
-            } finally {
-                db.close();
-            }
-        }
-
-        function kodujBase64url(buffer) {
-            let text = "";
-            for (const byte of new Uint8Array(buffer)) text += String.fromCharCode(byte);
-            return btoa(text).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-        }
-
-        async function zavolejSchvalovani(body) {
-            const { data, error } = await supabaseClient.functions.invoke(
-                "schvalovani-prohlizecu", { body }
-            );
-            if (error) throw error;
-            if (data?.chyba) throw new Error(data.chyba);
-            return data;
-        }
-
-        async function overSchvalenyProhlizec() {
-            const { par, verejnyKlic } = await nactiExistujiciKlic();
-            const vyzva = await zavolejSchvalovani({
-                akce: "vyzva",
-                verejny_klic: verejnyKlic
-            });
-            if (typeof vyzva?.vyzva !== "string" || !vyzva?.vyzva_id) {
-                throw new Error("Server nevrátil platnou výzvu.");
-            }
-            const podpis = await crypto.subtle.sign(
-                { name: "ECDSA", hash: "SHA-256" },
-                par.privateKey,
-                new TextEncoder().encode(vyzva.vyzva)
-            );
-            const vysledek = await zavolejSchvalovani({
-                akce: "overit",
-                verejny_klic: verejnyKlic,
-                vyzva_id: vyzva.vyzva_id,
-                podpis: kodujBase64url(podpis)
-            });
-            if (vysledek?.overeno !== true) {
-                throw new Error("Prohlížeč není schválený.");
-            }
-        }
-
-
-
-
-
-
-async function nactiSlozky(){
-const {par,verejnyKlic}=await nactiExistujiciKlic();
-const vyzva=await zavolejSchvalovani({akce:"vyzva",verejny_klic:verejnyKlic});
-const prikaz={akce:"seznam",metoda:"POST",cesta:"/functions/v1/technologie-slozky",parametry:{sekce:"nastroje"}};
-const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(prikaz)));
-const otisk=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
-const podpis=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},par.privateKey,new TextEncoder().encode(vyzva.vyzva+":technologie-slozky:v2:"+otisk));
-const {data,error}=await supabaseClient.functions.invoke("technologie-slozky",{body:{...prikaz,verejny_klic:verejnyKlic,vyzva_id:vyzva.vyzva_id,podpis:kodujBase64url(podpis)}});
-if(error||data?.overeno!==true||!Array.isArray(data.data))throw new Error("Nelze načíst složky.");
-const root=document.getElementById("folders");root.replaceChildren();
-for(const row of data.data){const button=document.createElement("button");button.type="button";button.className="folder";button.innerHTML='<svg viewBox="0 0 100 80" aria-hidden="true"><path d="M5 17Q5 11 11 11H36L47 23H89Q95 23 95 29V69H5Z" fill="#d9a334"/><rect x="5" y="28" width="90" height="46" rx="5" fill="#f5cd69"/></svg><strong></strong>';button.querySelector("strong").textContent=row.nazev;button.addEventListener("click",()=>{document.getElementById("foldername").textContent=row.nazev;root.hidden=true;root.style.display="none";document.getElementById("detail").hidden=false;});root.append(button);}
-if(!data.data.length)root.textContent="Žádné složky.";
+function otevriDatabaziProhlizece(){
+  return new Promise((resolve,reject)=>{
+    const request=indexedDB.open("kovohladil-prohlizec",1);
+    request.onupgradeneeded=()=>{
+      const db=request.result;
+      if(!db.objectStoreNames.contains("klice"))db.createObjectStore("klice");
+    };
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error);
+  });
 }
-document.getElementById("return").addEventListener("click",()=>{document.getElementById("detail").hidden=true;document.getElementById("folders").hidden=false;document.getElementById("folders").style.display="";});supabaseClient.auth.onAuthStateChange(event=>{if(event==="SIGNED_OUT"){document.body.style.display="none";location.replace("login.html");}});
+async function nactiExistujiciKlic(){
+  if(!window.isSecureContext||!crypto.subtle||!window.indexedDB)throw new Error("Prohlížeč nepodporuje bezpečné ověření.");
+  const db=await otevriDatabaziProhlizece();
+  try{
+    const pair=await new Promise((resolve,reject)=>{
+      const tx=db.transaction("klice","readonly");
+      const request=tx.objectStore("klice").get("identita");
+      request.onsuccess=()=>resolve(request.result||null);
+      request.onerror=()=>reject(request.error);
+    });
+    if(!pair?.privateKey||!pair?.publicKey)throw new Error("V tomto prohlížeči není uložen schválený klíč.");
+    const jwk=await crypto.subtle.exportKey("jwk",pair.publicKey);
+    return {pair,publicKey:{kty:"EC",crv:"P-256",x:jwk.x,y:jwk.y}};
+  }finally{db.close();}
+}
+function kodujBase64url(buffer){
+  let value="";
+  for(const byte of new Uint8Array(buffer))value+=String.fromCharCode(byte);
+  return btoa(value).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+async function zavolejSchvalovani(body){
+  const {data,error}=await supabaseClient.functions.invoke("schvalovani-prohlizecu",{body});
+  if(error)throw error;
+  if(data?.chyba)throw new Error(data.chyba);
+  return data;
+}
+async function overSchvalenyProhlizec(){
+  const {pair,publicKey:key}=await nactiExistujiciKlic();
+  keyPair=pair;publicKey=key;
+  const challenge=await zavolejSchvalovani({akce:"vyzva",verejny_klic:key});
+  if(typeof challenge?.vyzva!=="string"||!challenge?.vyzva_id)throw new Error("Server nevrátil platnou výzvu.");
+  const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},pair.privateKey,new TextEncoder().encode(challenge.vyzva));
+  const result=await zavolejSchvalovani({akce:"overit",verejny_klic:key,vyzva_id:challenge.vyzva_id,podpis:kodujBase64url(signature)});
+  if(result?.overeno!==true)throw new Error("Prohlížeč není schválený.");
+}
+async function zavolejNastroje(akce,parametry){
+  const command={akce,metoda:"POST",cesta:FUNCTION_PATH,parametry};
+  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(command)));
+  const hash=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,"0")).join("");
+  const challenge=await zavolejSchvalovani({akce:"vyzva",verejny_klic:publicKey});
+  if(typeof challenge?.vyzva!=="string"||!challenge?.vyzva_id)throw new Error("Server nevrátil platnou výzvu.");
+  const message=challenge.vyzva+":nastroje-bezpecne:v1:"+hash;
+  const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},keyPair.privateKey,new TextEncoder().encode(message));
+  const {data,error}=await supabaseClient.functions.invoke("nastroje-bezpecne",{body:{...command,verejny_klic:publicKey,vyzva_id:challenge.vyzva_id,podpis:kodujBase64url(signature)}});
+  if(error)throw error;
+  if(data?.chyba)throw new Error(data.chyba);
+  if(data?.overeno!==true)throw new Error("Server nepotvrdil operaci.");
+  return data.data;
+}
+async function nactiStrom(){
+  rows=await zavolejNastroje("strom",null);
+  vykresliStrom();
+}
+function ikonaSlozky(){
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  svg.setAttribute("viewBox","0 0 32 28");svg.setAttribute("class","folder-icon");svg.setAttribute("aria-hidden","true");
+  svg.innerHTML='<path d="M2 7a3 3 0 0 1 3-3h8l3 4h11a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3z" fill="#f3c35c" stroke="currentColor" stroke-width="1.8"/><path d="M2 10h28" stroke="currentColor" stroke-width="1.8"/>';
+  return svg;
+}
+function ikonaDokumentu(){
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("class","file-icon");svg.setAttribute("aria-hidden","true");
+  svg.innerHTML='<rect x="4" y="2.5" width="16" height="19" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 8h8M8 12h8M8 16h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>';
+  return svg;
+}
+function vykresliStrom(){
+  const root=document.getElementById("folders");root.replaceChildren();
+  const children=new Map();
+  for(const row of rows){
+    const key=row.parent_id||"root";
+    if(!children.has(key))children.set(key,[]);
+    children.get(key).push(row);
+  }
+  function pridejRadek(row,container){
+    const directChildren=children.get(row.id)||[];
+    if(row.typ==="produkt"){
+      const button=document.createElement("button");button.type="button";button.className="tree-product";
+      button.append(ikonaDokumentu());
+      const name=document.createElement("span");name.textContent=row.nazev;button.append(name);
+      button.addEventListener("click",()=>otevriProdukt(row));
+      container.append(button);return;
+    }
+    const details=document.createElement("details");details.className="tree-folder";details.open=true;
+    const summary=document.createElement("summary");summary.className="tree-summary";summary.append(ikonaSlozky());
+    const name=document.createElement("strong");name.textContent=row.nazev;summary.append(name);details.append(summary);
+    if(directChildren.length){
+      const branch=document.createElement("div");branch.className="tree-branch";
+      directChildren.forEach(child=>pridejRadek(child,branch));details.append(branch);
+    }else{
+      const empty=document.createElement("p");empty.className="empty-child";empty.textContent="Složka zatím nemá podsložky.";details.append(empty);
+    }
+    container.append(details);
+  }
+  const roots=children.get("root")||[];
+  if(!roots.length){root.textContent="Žádné složky.";return;}
+  roots.forEach(row=>pridejRadek(row,root));
+}
+function otevriProdukt(row){
+  selectedProduct=row;unlocked=false;
+  document.getElementById("productName").textContent=row.nazev;
+  document.getElementById("folders").parentElement.hidden=true;
+  const detail=document.getElementById("detail");detail.hidden=false;
+  document.getElementById("uploadForm").hidden=true;
+  document.getElementById("photoFile").value="";
+  document.getElementById("uploadStatus").textContent="Povolené jsou JPG, PNG nebo WebP do 5 MB.";
+  nastavZamek();
+  vykresliFotografii();
+}
+function vykresliFotografii(){
+  const frame=document.getElementById("photoFrame");frame.replaceChildren();
+  if(selectedProduct?.foto_url){
+    const image=document.createElement("img");image.src=selectedProduct.foto_url;image.alt="Fotografie produktu "+selectedProduct.nazev;frame.append(image);
+  }else{
+    const empty=document.createElement("span");empty.className="no-photo";empty.textContent="Fotografie zatím nebyla nahrána.";frame.append(empty);
+  }
+}
+function nastavZamek(){
+  const button=document.getElementById("unlock");button.textContent=unlocked?"🔓":"🔒";
+  button.setAttribute("aria-pressed",String(unlocked));
+  button.setAttribute("aria-label",unlocked?"Uzamknout nahrání fotografie":"Odemknout nahrání fotografie");
+  button.title=unlocked?"Uzamknout nahrání fotografie":"Odemknout nahrání fotografie";
+  document.getElementById("lockStatus").textContent=unlocked?"Nahrání fotografie je odemčeno.":"Nahrání fotografie je uzamčeno.";
+  document.getElementById("uploadForm").hidden=!unlocked;
+}
+document.getElementById("unlock").addEventListener("click",()=>{unlocked=!unlocked;nastavZamek();});
+document.getElementById("return").addEventListener("click",()=>{
+  document.getElementById("detail").hidden=true;
+  document.getElementById("treePanel").hidden=false;
+  document.getElementById("photoFile").value="";
+  selectedProduct=null;unlocked=false;
+});
+function doBase64(bytes){
+  let binary="";
+  for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+  return btoa(binary);
+}
+document.getElementById("uploadForm").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const file=document.getElementById("photoFile").files?.[0];
+  const status=document.getElementById("uploadStatus");
+  const button=document.getElementById("uploadButton");
+  if(!unlocked||!selectedProduct){status.textContent="Nejdřív odemkněte nahrávání.";return;}
+  if(!file){status.textContent="Vyberte fotografii.";return;}
+  if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size<1||file.size>MAX_FILE_BYTES){
+    status.textContent="Vyberte JPG, PNG nebo WebP do 5 MB.";return;
+  }
+  button.disabled=true;status.textContent="Nahrávám fotografii…";
+  try{
+    const base64=doBase64(new Uint8Array(await file.arrayBuffer()));
+    await zavolejNastroje("nahrat_foto",{id:selectedProduct.id,mime:file.type,base64});
+    await nactiStrom();
+    selectedProduct=rows.find(row=>row.id===selectedProduct.id)||selectedProduct;
+    vykresliFotografii();
+    document.getElementById("photoFile").value="";
+    status.textContent="Fotografie byla nahrána.";
+  }catch(error){
+    console.error("Nahrání fotografie selhalo.",error);
+    status.textContent=error?.message||"Fotografii se nepodařilo nahrát.";
+  }finally{button.disabled=false;}
+});
+supabaseClient.auth.onAuthStateChange(event=>{if(event==="SIGNED_OUT"){document.body.style.display="none";location.replace("login.html");}});
 async function spustit(){
-try{
-const {data:prihlaseni,error:chybaPrihlaseni}=await supabaseClient.auth.getSession();
-if(chybaPrihlaseni||!prihlaseni.session){location.replace("login.html");return;}
-const {data:overeny,error:chybaOvereni}=await supabaseClient.auth.getUser();
-if(chybaOvereni||!overeny?.user||overeny.user.id!==prihlaseni.session.user.id){location.replace("login.html");return;}
-await overSchvalenyProhlizec();
-const {data:uzivatel,error:chybaRole}=await supabaseClient.from("uzivatele").select("role").eq("user_id",prihlaseni.session.user.id).maybeSingle();
-if(chybaRole||!["vedeni","technologie"].includes(uzivatel?.role??"")){location.replace("index.html");return;}
-await nactiSlozky();
-document.body.style.display="block";
-}catch(chyba){console.warn("Přístup do nástrojů zamítnut:",chyba);location.replace("login.html");}
+  try{
+    const {data:sessionData,error:sessionError}=await supabaseClient.auth.getSession();
+    if(sessionError||!sessionData.session){location.replace("login.html");return;}
+    const {data:userData,error:userError}=await supabaseClient.auth.getUser();
+    if(userError||!userData?.user||userData.user.id!==sessionData.session.user.id){location.replace("login.html");return;}
+    await overSchvalenyProhlizec();
+    const {data:profile,error:roleError}=await supabaseClient.from("uzivatele").select("role").eq("user_id",sessionData.session.user.id).maybeSingle();
+    if(roleError||!["vedeni","technologie"].includes(profile?.role??"")){location.replace("index.html");return;}
+    await nactiStrom();
+    document.body.style.display="block";
+  }catch(error){
+    console.warn("Přístup do nástrojů zamítnut:",error);
+    location.replace("login.html");
+  }
 }
 spustit();
 </script>
