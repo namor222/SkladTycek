@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Konstrukce | KovoHladil</title>
+<link rel="icon" href="./favicon.ico?v=20261130b">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--bg:#f4f7fb;--line:#dfe7f0;--text:#071a38;--blue:#1688f5;--muted:#6f8097;--green:#14804a}
+*{box-sizing:border-box}
+body{display:none;margin:0;min-height:100vh;background:var(--bg);color:var(--text);font-family:Arial,Helvetica,sans-serif;padding:24px 28px 38px}
+header{width:min(1450px,100%);min-height:74px;margin:0 auto 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px}
+header h1{font-size:32px;font-weight:800;margin:0}
+.back,.action,.primary{min-height:48px;padding:0 20px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #d6e0eb;border-radius:10px;background:white;color:var(--text);font-weight:800;font-size:15px;text-decoration:none;cursor:pointer}
+.back:hover,.action:hover{background:#edf5ff;border-color:#b8d4ef}
+.primary{border-color:#1688f5;background:#1688f5;color:#fff}
+.primary:hover{background:#0878df}
+main{width:min(1450px,100%);margin:auto}
+.intro{margin:0 0 23px;color:var(--muted);font-size:15px;line-height:1.6}
+.menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.machine-link{display:block;color:inherit;text-decoration:none}
+.tile{--accent:#647991;position:relative;display:grid;grid-template-columns:75px 1fr 34px;align-items:center;min-height:112px;padding:19px 22px 19px 27px;background:rgba(255,255,255,.94);border:1px solid #dce4ec;border-radius:9px;box-shadow:0 7px 22px rgba(24,45,72,.09);overflow:hidden;gap:0}
+.tile:before{content:"";position:absolute;top:0;left:0;width:6px;height:100%;background:var(--accent)}
+.machine-link .tile{height:100%;cursor:pointer;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+.machine-link:hover .tile,.machine-link:focus-visible .tile{transform:translateY(-2px);border-color:#b8d4ef;box-shadow:0 12px 28px rgba(24,45,72,.14)}
+.machine-link:focus-visible{outline:3px solid #1688f5;outline-offset:3px;border-radius:9px}
+.tile .symbol{width:56px;height:56px;display:flex;align-items:center;justify-content:center;color:var(--accent)}
+.tile svg{width:46px;height:46px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.tile h2{font-size:19px;font-weight:800;margin:0 0 7px}
+.tile p{font-size:14px;color:var(--muted);line-height:1.45;margin:0}
+.tile .arrow{font-size:30px;color:#b7c5d4;justify-self:end}
+.status{display:inline-block;margin-top:9px;font-weight:800;font-size:11px;letter-spacing:.04em;color:#6f8097}
+.panel{background:#fff;border:1px solid #d6e0eb;border-radius:12px;padding:22px;margin:0 0 18px}
+.panel h2{margin:0 0 8px;font-size:23px}
+.panel p{line-height:1.6}
+.panel[hidden],.hidden{display:none!important}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;max-width:900px}
+.field{display:flex;flex-direction:column;gap:8px;font-weight:700}
+.field input,.field select{min-height:48px;padding:0 13px;border:1px solid #cbd7e5;border-radius:9px;background:#fff;color:var(--text);font:inherit}
+.field input:focus,.field select:focus{outline:3px solid #1688f533;border-color:var(--blue)}
+.field-help{font-weight:400;color:var(--muted);font-size:13px}
+.form-actions{margin-top:18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.notice{color:var(--muted);font-size:14px}
+.message{margin:12px 0 0;color:#a62626;white-space:pre-wrap}
+.result{margin-top:20px;padding:18px;background:#f3f6f9;border:1px solid var(--line);border-radius:10px}
+.result-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:14px}
+.result-value{padding:14px;background:#fff;border:1px solid var(--line);border-radius:9px}
+.result-value span{display:block;color:var(--muted);font-size:13px;margin-bottom:7px}
+.result-value strong{font-size:22px}
+.warning{margin:12px 0 0;padding:12px;border:1px solid #efcc86;background:#fff9eb;border-radius:8px}
+.notes{padding-left:20px;line-height:1.65}
+.figures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+figure{margin:0;background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px}
+figure img{display:block;width:100%;height:auto;border-radius:6px}
+figcaption{padding:10px 3px 2px;color:var(--muted);font-size:14px;line-height:1.5}
+@media(max-width:900px){body{padding:12px 10px 28px}header{min-height:58px;margin-bottom:12px}header h1{font-size:21px}.back,.action,.primary{min-height:42px;padding:0 13px;font-size:14px}}
+@media(max-width:680px){.menu,.form-grid,.figures,.result-grid{grid-template-columns:1fr}.tile{grid-template-columns:62px 1fr 22px;padding:16px 15px 16px 20px}.tile .symbol{width:48px;height:48px}.tile svg{width:40px;height:40px}.tile h2{font-size:18px}.panel{padding:16px}.panel-head{align-items:flex-start;flex-direction:column}}
+</style>
+</head>
+<body>
+<header><h1>Konstrukce</h1><a class="back" href="vyroba.html?v=techfix-20261202">← ZPĚT</a></header>
+<main>
+<section id="categories">
+<p class="intro">Konstrukční výpočty a pomůcky.</p>
+<div class="menu" aria-label="Konstrukční oblasti">
+<a id="open-thread-app" href="#zavit" class="machine-link" aria-label="Otevřít závit"><article class="tile"><div class="symbol"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M12 17h40M12 47h40M18 17v30M24 17v30M30 17v30M36 17v30M42 17v30M48 17v30"/><path d="M8 24l8 8-8 8M56 24l-8 8 8 8"/></svg></div><div><h2>Závit</h2><p>Výpočty a pomůcky související se závitováním.</p><span class="status">OTEVŘÍT</span></div><span class="arrow" aria-hidden="true">›</span></article></a>
+</div>
+</section>
+<section id="thread-app" class="panel hidden" aria-live="polite">
+<div class="panel-head"><div><p class="intro" id="app-category">Závit</p><h2 id="app-title">Načítám aplikaci…</h2></div><button id="back-to-categories" class="back" type="button">← Závit</button></div>
+<p id="app-description"></p>
+<p id="app-instructions"></p>
+<div class="panel">
+<h2>Výpočet</h2>
+<p id="formula" class="notice"></p>
+<form id="calc-form">
+<div class="form-grid">
+<label class="field">Jednotky
+<select id="unit"><option value="mm">Metrické (mm)</option><option value="inch">Palcové (inch / TPI)</option></select>
+</label>
+<label class="field"><span id="diameter-label">Efektivní průměr závitu d₂ (mm)</span>
+<input id="diameter" type="number" min="0.000001" step="any" value="19" required>
+<span class="field-help">Zadejte efektivní průměr závitu.</span></label>
+<label class="field"><span id="pitch-label">Stoupání závitu P (mm)</span>
+<input id="pitch" type="number" min="0.000001" step="any" value="1.5" required>
+<span class="field-help" id="pitch-help">Metrické stoupání zadejte v milimetrech.</span></label>
+<label class="field">Směr závitu
+<select id="thread-direction"><option value="pravy">Pravý</option><option value="levy">Levý</option></select>
+</label>
+<label class="field">Směr nástroje
+<select id="tool-direction"><option value="pravy">Pravý</option><option value="levy">Levý</option></select>
+</label>
+</div>
+<div class="form-actions"><button class="primary" type="submit">Vypočítat úhel</button><span class="notice">Výpočet provádí Supabase.</span></div>
+<p id="calc-message" class="message" role="status"></p>
+</form>
+<div id="result" class="result hidden" aria-live="polite">
+<h3>Výsledek výpočtu</h3>
+<div class="result-grid">
+<div class="result-value"><span>Úhel stoupání λ</span><strong id="angle-value">—</strong></div>
+<div class="result-value"><span>Požadovaný sklon</span><strong id="tilt-value">—</strong></div>
+<div class="result-value"><span>Nejbližší podložka</span><strong id="shim-value">—</strong></div>
+</div>
+<p id="range-warning" class="warning hidden"></p>
+</div>
+</div>
+<div class="panel"><h2>Pokyny a nastavení</h2><p id="explanation"></p><ul id="notes" class="notes"></ul></div>
+<div class="panel"><h2>Obrázkové pokyny</h2><div id="figures" class="figures"></div></div>
+</section>
+</main>
+<script>
+const SUPABASE_URL="https://gmawlmsizglrnjmjegmx.supabase.co";
+const SUPABASE_KEY="sb_publishable_vR83XyBMZWGM5r7pf8GizA_AWRmgM9i";
+const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+function otevriDatabaziProhlizece() {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open("kovohladil-prohlizec", 1);
+                request.onupgradeneeded = () => {
+                    const db = request.result;
+                    if (!db.objectStoreNames.contains("klice")) {
+                        db.createObjectStore("klice");
+                    }
+                };
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => reject(request.error);
+            });
+        }
+
+        async function nactiExistujiciKlic() {
+            if (!window.isSecureContext || !crypto.subtle || !window.indexedDB) {
+                throw new Error("Prohlížeč nepodporuje bezpečné ověření.");
+            }
+            const db = await otevriDatabaziProhlizece();
+            try {
+                const par = await new Promise((resolve, reject) => {
+                    const tx = db.transaction("klice", "readonly");
+                    const request = tx.objectStore("klice").get("identita");
+                    request.onsuccess = () => resolve(request.result || null);
+                    request.onerror = () => reject(request.error);
+                });
+                if (!par?.privateKey || !par?.publicKey) {
+                    throw new Error("V tomto prohlížeči není uložen schválený klíč.");
+                }
+                const jwk = await crypto.subtle.exportKey("jwk", par.publicKey);
+                return {
+                    par,
+                    verejnyKlic: { kty: "EC", crv: "P-256", x: jwk.x, y: jwk.y }
+                };
+            } finally {
+                db.close();
+            }
+        }
+
+        function kodujBase64url(buffer) {
+            let text = "";
+            for (const byte of new Uint8Array(buffer)) text += String.fromCharCode(byte);
+            return btoa(text).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+        }
+
+        async function zavolejSchvalovani(body) {
+            const { data, error } = await supabaseClient.functions.invoke(
+                "schvalovani-prohlizecu", { body }
+            );
+            if (error) throw error;
+            if (data?.chyba) throw new Error(data.chyba);
+            return data;
+        }
+
+        async function overSchvalenyProhlizec() {
+            const { par, verejnyKlic } = await nactiExistujiciKlic();
+            const vyzva = await zavolejSchvalovani({
+                akce: "vyzva",
+                verejny_klic: verejnyKlic
+            });
+            if (typeof vyzva?.vyzva !== "string" || !vyzva?.vyzva_id) {
+                throw new Error("Server nevrátil platnou výzvu.");
+            }
+            const podpis = await crypto.subtle.sign(
+                { name: "ECDSA", hash: "SHA-256" },
+                par.privateKey,
+                new TextEncoder().encode(vyzva.vyzva)
+            );
+            const vysledek = await zavolejSchvalovani({
+                akce: "overit",
+                verejny_klic: verejnyKlic,
+                vyzva_id: vyzva.vyzva_id,
+                podpis: kodujBase64url(podpis)
+            });
+            if (vysledek?.overeno !== true) {
+                throw new Error("Prohlížeč není schválený.");
+            }
+        }
+
+
+
+
+
+
+
+function kodujBase64url(buffer){let text="";for(const byte of new Uint8Array(buffer))text+=String.fromCharCode(byte);return btoa(text).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");}
+async function volajChranenouOperaci(akce,parametry){
+  const {par,verejnyKlic}=await nactiExistujiciKlic();
+  const command={akce,metoda:"POST",cesta:"/functions/v1/konstrukce-bezpecne",parametry};
+  const vyzva=await zavolejSchvalovani({akce:"vyzva",verejny_klic:verejnyKlic});
+  if(typeof vyzva?.vyzva!=="string"||!vyzva?.vyzva_id)throw new Error("Server nevrátil platnou výzvu.");
+  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(command)));
+  const hash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+  const message=vyzva.vyzva+":konstrukce-bezpecne:v1:"+hash;
+  const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},par.privateKey,new TextEncoder().encode(message));
+  const body={...command,verejny_klic:verejnyKlic,vyzva_id:vyzva.vyzva_id,podpis:kodujBase64url(signature)};
+  const {data,error}=await supabaseClient.functions.invoke("konstrukce-bezpecne",{body});
+  if(error)throw error;
+  if(data?.chyba)throw new Error(data.chyba);
+  if(data?.overeno!==true)throw new Error("Požadavek nebyl ověřen.");
+  return data.data;
+}
+function nastavJednotky(){
+ const inch=document.getElementById("unit").value==="inch";
+ document.getElementById("diameter-label").textContent="Efektivní průměr závitu d₂ ("+(inch?"inch":"mm")+")";
+ document.getElementById("pitch-label").textContent=inch?"Počet závitů na palec (TPI)":"Stoupání závitu P (mm)";
+ document.getElementById("pitch-help").textContent=inch?"Zadejte počet závitů na palec; aplikace použije stoupání 1/TPI.":"Metrické stoupání zadejte v milimetrech.";
+ document.getElementById("diameter").value=inch?"4":"19";
+ document.getElementById("pitch").value=inch?"5":"1.5";
+}
+function zformatujUhel(value){return Number(value).toLocaleString("cs-CZ",{minimumFractionDigits:0,maximumFractionDigits:4})+"°";}
+function vytvorPoznamky(items){
+ const list=document.getElementById("notes");list.replaceChildren();
+ for(const item of items||[]){const li=document.createElement("li");li.textContent=item.text||"";list.appendChild(li);}
+}
+function zobrazObrazky(items){
+ const container=document.getElementById("figures");container.replaceChildren();
+ for(const item of items||[]){
+  const figure=document.createElement("figure"),img=document.createElement("img"),caption=document.createElement("figcaption");
+  img.src="data:"+(item.mime_type||"image/png")+";base64,"+item.data_base64;
+  img.alt=item.nazev||"Obrázkový návod";caption.textContent=(item.nazev?item.nazev+". ":"")+(item.popis||"");
+  figure.append(img,caption);container.appendChild(figure);
+ }
+}
+async function nactiObsah(){
+ const {aplikace,obrazky}=await volajChranenouOperaci("nacti",null);
+ if(!aplikace)throw new Error("Aplikace nebyla nalezena.");
+ document.getElementById("app-category").textContent=aplikace.kategorie;
+ document.getElementById("app-title").textContent=aplikace.nazev;
+ document.getElementById("app-description").textContent=aplikace.popis;
+ document.getElementById("app-instructions").textContent=aplikace.navod;
+ document.getElementById("formula").textContent=aplikace.rovnice;
+ document.getElementById("explanation").textContent=aplikace.vysvetleni;
+ vytvorPoznamky(aplikace.poznamky);zobrazObrazky(obrazky);
+}
+function otevriAplikaci(){
+ document.getElementById("categories").classList.add("hidden");
+ document.getElementById("thread-app").classList.remove("hidden");
+ history.replaceState(null,"",location.pathname+location.search+"#zavit");
+ window.scrollTo({top:0,behavior:"smooth"});
+}
+function zavriAplikaci(){
+ document.getElementById("thread-app").classList.add("hidden");
+ document.getElementById("categories").classList.remove("hidden");
+ history.replaceState(null,"",location.pathname+location.search);
+ window.scrollTo({top:0,behavior:"smooth"});
+}
+document.getElementById("open-thread-app").addEventListener("click",event=>{event.preventDefault();otevriAplikaci();});
+document.getElementById("back-to-categories").addEventListener("click",zavriAplikaci);
+document.getElementById("unit").addEventListener("change",nastavJednotky);
+document.getElementById("calc-form").addEventListener("submit",async event=>{
+ event.preventDefault();
+ const message=document.getElementById("calc-message");message.textContent="";
+ document.getElementById("result").classList.add("hidden");
+ const d2=Number(document.getElementById("diameter").value),pitch=Number(document.getElementById("pitch").value);
+ if(!Number.isFinite(d2)||!Number.isFinite(pitch)||d2<=0||pitch<=0){message.textContent="Zadejte kladný průměr a stoupání.";return;}
+ const button=event.currentTarget.querySelector('button[type="submit"]');button.disabled=true;button.textContent="Počítám…";
+ try{
+  const result=await volajChranenouOperaci("vypocitej",{
+   jednotka:document.getElementById("unit").value,d2,stoupani:pitch,
+   smer_zavitu:document.getElementById("thread-direction").value,
+   smer_nastroje:document.getElementById("tool-direction").value
+  });
+  const row=Array.isArray(result)?result[0]:result;
+  if(!row)throw new Error("Supabase nevrátil výsledek.");
+  document.getElementById("angle-value").textContent=zformatujUhel(row.uhel);
+  document.getElementById("tilt-value").textContent=zformatujUhel(row.sklon_pozadovany);
+  document.getElementById("shim-value").textContent=zformatujUhel(row.podlozka);
+  const warning=document.getElementById("range-warning");
+  warning.textContent=row.mimo_rozsah?"Vypočtený sklon je mimo rozsah dostupných podložek. Zobrazená je nejbližší dostupná hodnota.":"";
+  warning.classList.toggle("hidden",!row.mimo_rozsah);
+  document.getElementById("result").classList.remove("hidden");
+ }catch(error){message.textContent=error?.message||"Výpočet se nepodařilo provést.";}
+ finally{button.disabled=false;button.textContent="Vypočítat úhel";}
+});
+async function spustit(){
+ try{
+  const {data:prihlaseni,error:chybaPrihlaseni}=await supabaseClient.auth.getSession();
+  if(chybaPrihlaseni||!prihlaseni.session){location.replace("login.html");return;}
+  const {data:overeny,error:chybaOvereni}=await supabaseClient.auth.getUser();
+  if(chybaOvereni||!overeny?.user||overeny.user.id!==prihlaseni.session.user.id){location.replace("login.html");return;}
+  await overSchvalenyProhlizec();
+  const {data:uzivatel,error:chybaRole}=await supabaseClient.from("uzivatele").select("role").eq("user_id",prihlaseni.session.user.id).maybeSingle();
+  if(chybaRole||!["vedeni","technologie"].includes(uzivatel?.role??"")){location.replace("vyroba.html?v=techfix-20261202");return;}
+  document.body.style.display="block";
+  await nactiObsah();
+  if(location.hash==="#zavit")otevriAplikaci();
+ }catch(chyba){
+  console.warn("Přístup do konstrukce zamítnut:",chyba);
+  document.body.style.display="block";
+  const p=document.createElement("p");p.className="message";p.textContent=chyba?.message||"Aplikaci nelze načíst.";
+  document.querySelector("main").prepend(p);
+ }
+}
+spustit();
+</script>
+</body>
+</html>
