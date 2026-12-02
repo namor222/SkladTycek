@@ -102,14 +102,15 @@ Deno.serve(async (req: Request) => {
     const akce = data.akce;
     const parametry = data.parametry;
     if (data.metoda !== "POST" || data.cesta !== "/functions/v1/nastroje-bezpecne" ||
-      !["strom", "nahrat_foto"].includes(String(akce))) {
+      !["strom", "nahrat_foto", "pridat_polozku"].includes(String(akce))) {
       return odpoved({ chyba: "Nepovolena operace." }, 403);
     }
 
     let uploadParametry: Record<string, unknown> | null = null;
+    let addParametry: Record<string, unknown> | null = null;
     if (akce === "strom") {
       if (parametry !== null) return odpoved({ chyba: "Neplatne parametry." }, 400);
-    } else {
+    } else if (akce === "nahrat_foto") {
       if (!parametry || typeof parametry !== "object" || Array.isArray(parametry)) {
         return odpoved({ chyba: "Neplatne parametry." }, 400);
       }
@@ -124,6 +125,20 @@ Deno.serve(async (req: Request) => {
         uploadParametry.base64.length % 4 !== 0 ||
         !/^[A-Za-z0-9+/]+={0,2}$/.test(uploadParametry.base64)) {
         return odpoved({ chyba: "Nepovoleny soubor nebo parametry." }, 400);
+      }
+    } else {
+      if (!parametry || typeof parametry !== "object" || Array.isArray(parametry)) {
+        return odpoved({ chyba: "Neplatne parametry." }, 400);
+      }
+      addParametry = parametry as Record<string, unknown>;
+      const name = typeof addParametry.nazev === "string" ? addParametry.nazev.trim().normalize("NFC") : "";
+      if (Object.keys(addParametry).sort().join(",") !== "nazev,parent_id,typ" ||
+        !name || name.length > 80 || /[\\/\u0000-\u001f\u007f]/.test(name) ||
+        addParametry.nazev !== name ||
+        !["kategorie", "produkt"].includes(String(addParametry.typ)) ||
+        !(addParametry.parent_id === null || uuid(addParametry.parent_id)) ||
+        (addParametry.typ === "produkt" && addParametry.parent_id === null)) {
+        return odpoved({ chyba: "Neplatny nazev, typ nebo umisteni." }, 400);
       }
     }
 
@@ -196,6 +211,34 @@ Deno.serve(async (req: Request) => {
         });
       }
       return odpoved({ overeno: true, data: result });
+    }
+
+    if (akce === "pridat_polozku") {
+      const p = addParametry!;
+      const parentId = p.parent_id as string | null;
+      if (parentId) {
+        const { data: parent, error: parentError } = await admin.from("nastroje_slozky")
+          .select("id,typ").eq("id", parentId).maybeSingle();
+        if (parentError) return odpoved({ chyba: "Umisteni nelze overit." }, 500);
+        if (!parent || parent.typ !== "kategorie") {
+          return odpoved({ chyba: "Nova vetev nebo produkt musi byt pod slozkou." }, 400);
+        }
+      }
+      const lastQuery = admin.from("nastroje_slozky").select("poradi")
+        .order("poradi", { ascending: false }).limit(1);
+      const scopedLastQuery = parentId ? lastQuery.eq("parent_id", parentId) : lastQuery.is("parent_id", null);
+      const { data: last, error: orderError } = await scopedLastQuery.maybeSingle();
+      if (orderError) return odpoved({ chyba: "Poradi slozky nelze urcit." }, 500);
+      const { data: created, error: createError } = await admin.from("nastroje_slozky")
+        .insert({ nazev: p.nazev, typ: p.typ, parent_id: parentId, poradi: (last?.poradi ?? 0) + 1 })
+        .select("id,nazev,parent_id,poradi,typ").maybeSingle();
+      if (createError) {
+        if (createError.code === "23505") return odpoved({ chyba: "Polozka s timto nazvem uz existuje." }, 409);
+        console.error("Create tool node failed.", createError.message);
+        return odpoved({ chyba: "Polozku se nepodarilo ulozit." }, 500);
+      }
+      if (!created) return odpoved({ chyba: "Polozku se nepodarilo ulozit." }, 500);
+      return odpoved({ overeno: true, data: created });
     }
 
     const p = uploadParametry!;
