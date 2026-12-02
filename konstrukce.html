@@ -44,7 +44,7 @@ main{width:min(1450px,100%);margin:auto}
 .notice{color:var(--muted);font-size:14px}
 .message{margin:12px 0 0;color:#a62626;white-space:pre-wrap}
 .result{margin-top:20px;padding:18px;background:#f3f6f9;border:1px solid var(--line);border-radius:10px}
-.result-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:14px}
+.result-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}
 .result-value{padding:14px;background:#fff;border:1px solid var(--line);border-radius:9px}
 .result-value span{display:block;color:var(--muted);font-size:13px;margin-bottom:7px}
 .result-value strong{font-size:22px}
@@ -88,7 +88,6 @@ figcaption{padding:10px 3px 2px;color:var(--muted);font-size:14px;line-height:1.
 <h3>Výsledek výpočtu</h3>
 <div class="result-grid">
 <div class="result-value"><span>Úhel stoupání λ</span><strong id="angle-value">—</strong></div>
-<div class="result-value"><span>Požadovaný sklon</span><strong id="tilt-value">—</strong></div>
 <div class="result-value"><span>Nejbližší podložka</span><strong id="shim-value">—</strong></div>
 </div>
 <p id="range-warning" class="warning hidden"></p>
@@ -252,7 +251,6 @@ document.getElementById("calc-form").addEventListener("submit",async event=>{
   const row=Array.isArray(result)?result[0]:result;
   if(!row)throw new Error("Supabase nevrátil výsledek.");
   document.getElementById("angle-value").textContent=zformatujUhel(row.uhel);
-  document.getElementById("tilt-value").textContent=zformatujUhel(row.sklon_pozadovany);
   document.getElementById("shim-value").textContent=zformatujUhel(row.podlozka);
   const warning=document.getElementById("range-warning");
   warning.textContent=row.mimo_rozsah?"Vypočtený sklon je mimo rozsah dostupných podložek. Zobrazená je nejbližší dostupná hodnota.":"";
