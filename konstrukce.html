@@ -298,13 +298,16 @@ async function spustit(){
   const {data:uzivatel,error:chybaRole}=await supabaseClient.from("uzivatele").select("role").eq("user_id",prihlaseni.session.user.id).maybeSingle();
   if(chybaRole||!["vedeni","technologie"].includes(uzivatel?.role??"")){location.replace("vyroba.html?v=techfix-20261202");return;}
   document.body.style.display="block";
-  await nactiObsah();
-  if(location.hash==="#zavit")otevriAplikaci();
+  try{
+   await nactiObsah();
+   if(location.hash==="#zavit")otevriAplikaci();
+  }catch(chybaObsahu){
+   const p=document.createElement("p");p.className="message";p.textContent=chybaObsahu?.message||"Aplikaci nelze načíst.";
+   document.querySelector("main").prepend(p);
+  }
  }catch(chyba){
   console.warn("Přístup do konstrukce zamítnut:",chyba);
-  document.body.style.display="block";
-  const p=document.createElement("p");p.className="message";p.textContent=chyba?.message||"Aplikaci nelze načíst.";
-  document.querySelector("main").prepend(p);
+  location.replace("login.html");
  }
 }
 spustit();
