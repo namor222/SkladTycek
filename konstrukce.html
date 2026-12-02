@@ -9,7 +9,7 @@
 :root{--bg:#f4f7fb;--line:#dfe7f0;--text:#071a38;--blue:#1688f5;--muted:#6f8097;--green:#14804a}
 *{box-sizing:border-box}
 body{display:none;margin:0;min-height:100vh;background:var(--bg);color:var(--text);font-family:Arial,Helvetica,sans-serif;padding:24px 28px 38px}
-header{width:min(1450px,100%);min-height:74px;margin:0 auto 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px}
+header{width:min(1450px,100%);min-height:74px;margin:0 auto 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px}.header-actions{display:flex;align-items:center;gap:12px}
 header h1{font-size:32px;font-weight:800;margin:0}
 .back,.action,.primary{min-height:48px;padding:0 20px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #d6e0eb;border-radius:10px;background:white;color:var(--text);font-weight:800;font-size:15px;text-decoration:none;cursor:pointer}
 .back:hover,.action:hover{background:#edf5ff;border-color:#b8d4ef}
@@ -59,7 +59,7 @@ figcaption{padding:10px 3px 2px;color:var(--muted);font-size:14px;line-height:1.
 </style>
 </head>
 <body>
-<header><h1>Konstrukce</h1><a class="back" href="vyroba.html?v=techfix-20261202">← ZPĚT</a></header>
+<header><h1>Konstrukce</h1><div class="header-actions"><button id="back-to-categories" class="back hidden" type="button">Menu</button><a class="back" href="vyroba.html?v=techfix-20261202">← ZPĚT</a></div></header>
 <main>
 <section id="categories">
 <p class="intro">Konstrukční výpočty a pomůcky.</p>
@@ -68,7 +68,7 @@ figcaption{padding:10px 3px 2px;color:var(--muted);font-size:14px;line-height:1.
 </div>
 </section>
 <section id="thread-app" class="panel hidden" aria-live="polite">
-<div class="panel-head"><h2 id="app-title">Načítám aplikaci…</h2><button id="back-to-categories" class="back" type="button">← Závit</button></div>
+<div class="panel-head"><h2 id="app-title">Načítám aplikaci…</h2></div>
 <p id="app-description"></p>
 <div class="panel">
 <h2>Výpočet</h2>
@@ -228,12 +228,14 @@ async function nactiObsah(){
 function otevriAplikaci(){
  document.getElementById("categories").classList.add("hidden");
  document.getElementById("thread-app").classList.remove("hidden");
+ document.getElementById("back-to-categories").classList.remove("hidden");
  history.replaceState(null,"",location.pathname+location.search+"#zavit");
  window.scrollTo({top:0,behavior:"smooth"});
 }
 function zavriAplikaci(){
  document.getElementById("thread-app").classList.add("hidden");
  document.getElementById("categories").classList.remove("hidden");
+ document.getElementById("back-to-categories").classList.add("hidden");
  history.replaceState(null,"",location.pathname+location.search);
  window.scrollTo({top:0,behavior:"smooth"});
 }
