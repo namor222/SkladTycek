@@ -11,6 +11,7 @@
 body{display:none;margin:0;min-height:100vh;background:var(--bg);color:var(--text);font-family:Arial,Helvetica,sans-serif;padding:24px 28px 38px}
 header{width:min(1450px,100%);min-height:74px;margin:0 auto 18px;padding:0;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px}
 header h1{font-size:32px;font-weight:800;margin:0}
+.header-actions{display:flex;align-items:center;gap:10px}
 .back{min-height:44px;padding:0 18px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #d6e0eb;border-radius:10px;background:white;color:var(--text);font-weight:800;font-size:15px;text-decoration:none;cursor:pointer}
 .back:hover{background:#edf5ff;border-color:#b8d4ef}
 main{width:min(1450px,100%);margin:auto}
@@ -41,15 +42,15 @@ details[open]>.tree-summary::before{transform:none}
 .upload-form input{max-width:100%}
 .upload-status{flex-basis:100%;margin:0;color:var(--muted);font-size:14px}
 button:disabled{opacity:.55;cursor:wait}
-#detail[hidden],#uploadForm[hidden]{display:none}
-@media(max-width:680px){body{padding:12px 10px 28px}header{min-height:58px;margin-bottom:12px}header h1{font-size:22px}.tree-panel,.product-panel{padding:15px 11px}.tree-branch{margin-left:20px}.tree-summary strong{font-size:16px}.tree-product{font-size:15px;padding-left:32px}.product-heading h2{font-size:19px}}
+#detail[hidden],#uploadForm[hidden],#addPanel[hidden]{display:none}
+@media(max-width:680px){body{padding:12px 10px 28px}header{min-height:58px;margin-bottom:12px}header h1{font-size:22px}.header-actions{gap:6px}.tree-panel,.product-panel{padding:15px 11px}.tree-branch{margin-left:20px}.tree-summary strong{font-size:16px}.tree-product{font-size:15px;padding-left:32px}.product-heading h2{font-size:19px}}
 </style>
 </head>
 <body>
-<header><h1>Nástroje</h1><a class="back" href="technologie.html?v=techfix-20261201">← ZPĚT</a></header>
+<header><h1>Nástroje</h1><div class="header-actions"><button class="back lock-button" id="manageLock" type="button" aria-label="Odemknout správu složek" aria-pressed="false" title="Odemknout správu složek">🔒</button><a class="back" href="technologie.html?v=techfix-20261201">← ZPĚT</a></div></header>
 <main>
 <p id="info" class="status" role="status" aria-live="polite"></p>
-<section class="tree-panel" id="treePanel"><div id="folders" class="tree" aria-label="Složky nástrojů"></div></section>
+<section class="tree-panel" id="treePanel"><div id="addPanel" hidden><form class="upload-form" id="addForm"><label for="itemName">Název</label><input id="itemName" type="text" maxlength="80" autocomplete="off" required><label for="itemType">Typ</label><select id="itemType"><option value="kategorie">Složka / větev</option><option value="produkt">Koncový produkt</option></select><label for="itemParent">Umístění</label><select id="itemParent"><option value="">Kořenové složky</option></select><button class="back" id="addButton" type="submit">Přidat</button><p class="upload-status" id="addStatus" role="status" aria-live="polite">Nová složka nebo produkt se uloží do Supabase.</p></form></div><div id="folders" class="tree" aria-label="Složky nástrojů"></div></section>
 <section class="product-panel" id="detail" hidden>
   <div class="product-heading"><h2 id="productName"></h2><button class="back" id="return" type="button">← Složky</button></div>
   <div class="photo-frame" id="photoFrame"></div>
@@ -135,6 +136,7 @@ async function zavolejNastroje(akce,parametry){
 }
 async function nactiStrom(){
   rows=await zavolejNastroje("strom",null);
+  naplnUmisteni();
   vykresliStrom();
 }
 function ikonaSlozky(){
@@ -148,6 +150,14 @@ function ikonaDokumentu(){
   svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("class","file-icon");svg.setAttribute("aria-hidden","true");
   svg.innerHTML='<rect x="4" y="2.5" width="16" height="19" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 8h8M8 12h8M8 16h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>';
   return svg;
+}
+function naplnUmisteni(){
+  const select=document.getElementById("itemParent");select.replaceChildren();
+  const rootOption=document.createElement("option");rootOption.value="";rootOption.textContent="Kořenové složky";select.append(rootOption);
+  const byParent=new Map();
+  for(const row of rows){if(row.typ!=="kategorie")continue;const key=row.parent_id||"root";if(!byParent.has(key))byParent.set(key,[]);byParent.get(key).push(row);}
+  function addOptions(parentId,label){for(const row of byParent.get(parentId||"root")||[]){const path=label?label+" › "+row.nazev:row.nazev;const option=document.createElement("option");option.value=row.id;option.textContent=path;select.append(option);addOptions(row.id,path);}}
+  addOptions(null,"");
 }
 function vykresliStrom(){
   const root=document.getElementById("folders");root.replaceChildren();
@@ -209,6 +219,32 @@ function nastavZamek(){
   document.getElementById("uploadForm").hidden=!unlocked;
 }
 document.getElementById("unlock").addEventListener("click",()=>{unlocked=!unlocked;nastavZamek();});
+let spravaOdemcena=false;
+function nastavSpravu(){
+  const button=document.getElementById("manageLock");button.textContent=spravaOdemcena?"🔓":"🔒";
+  button.setAttribute("aria-pressed",String(spravaOdemcena));
+  button.setAttribute("aria-label",spravaOdemcena?"Uzamknout správu složek":"Odemknout správu složek");
+  button.title=spravaOdemcena?"Uzamknout správu složek":"Odemknout správu složek";
+  document.getElementById("addPanel").hidden=!spravaOdemcena;
+}
+document.getElementById("manageLock").addEventListener("click",()=>{spravaOdemcena=!spravaOdemcena;nastavSpravu();});
+document.getElementById("itemType").addEventListener("change",()=>{document.getElementById("itemParent").required=document.getElementById("itemType").value==="produkt";});
+document.getElementById("addForm").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const nameInput=document.getElementById("itemName"),typeInput=document.getElementById("itemType"),parentInput=document.getElementById("itemParent");
+  const status=document.getElementById("addStatus"),button=document.getElementById("addButton");
+  const nazev=nameInput.value.trim().normalize("NFC");nameInput.value=nazev;const typ=typeInput.value;const parent_id=parentInput.value||null;
+  if(!spravaOdemcena){status.textContent="Nejdřív odemkněte správu složek.";return;}
+  if(!nazev||nazev.length>80||/[\\/\u0000-\u001f\u007f]/.test(nazev)){status.textContent="Zadejte název do 80 znaků bez lomítek.";return;}
+  if(typ==="produkt"&&!parent_id){status.textContent="Koncový produkt musí být umístěn do složky.";return;}
+  button.disabled=true;status.textContent="Ukládám do Supabase…";
+  try{
+    await zavolejNastroje("pridat_polozku",{nazev,typ,parent_id});
+    nameInput.value="";await nactiStrom();status.textContent=typ==="produkt"?"Produkt byl přidán.":"Složka byla přidána.";
+  }catch(error){
+    console.error("Přidání položky selhalo.",error);status.textContent=error?.message||"Položku se nepodařilo přidat.";
+  }finally{button.disabled=false;}
+});
 document.getElementById("return").addEventListener("click",()=>{
   document.getElementById("detail").hidden=true;
   document.getElementById("treePanel").hidden=false;
