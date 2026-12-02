@@ -68,31 +68,20 @@ figcaption{padding:10px 3px 2px;color:var(--muted);font-size:14px;line-height:1.
 </div>
 </section>
 <section id="thread-app" class="panel hidden" aria-live="polite">
-<div class="panel-head"><div><p class="intro" id="app-category">Závit</p><h2 id="app-title">Načítám aplikaci…</h2></div><button id="back-to-categories" class="back" type="button">← Závit</button></div>
+<div class="panel-head"><h2 id="app-title">Načítám aplikaci…</h2><button id="back-to-categories" class="back" type="button">← Závit</button></div>
 <p id="app-description"></p>
-<p id="app-instructions"></p>
 <div class="panel">
 <h2>Výpočet</h2>
-<p id="formula" class="notice"></p>
 <form id="calc-form">
 <div class="form-grid">
-<label class="field">Jednotky
-<select id="unit"><option value="mm">Metrické (mm)</option><option value="inch">Palcové (inch / TPI)</option></select>
-</label>
 <label class="field"><span id="diameter-label">Efektivní průměr závitu d₂ (mm)</span>
 <input id="diameter" type="number" min="0.000001" step="any" required>
-<span class="field-help">Zadejte efektivní průměr závitu.</span></label>
+</label>
 <label class="field"><span id="pitch-label">Stoupání závitu P (mm)</span>
 <input id="pitch" type="number" min="0.000001" step="any" required>
-<span class="field-help" id="pitch-help">Metrické stoupání zadejte v milimetrech.</span></label>
-<label class="field">Směr závitu
-<select id="thread-direction"><option value="pravy">Pravý</option><option value="levy">Levý</option></select>
-</label>
-<label class="field">Směr nástroje
-<select id="tool-direction"><option value="pravy">Pravý</option><option value="levy">Levý</option></select>
 </label>
 </div>
-<div class="form-actions"><button class="primary" type="submit">Vypočítat úhel</button><span class="notice">Výpočet provádí Supabase.</span></div>
+<div class="form-actions"><button class="primary" type="submit">Vypočítat úhel</button></div>
 <p id="calc-message" class="message" role="status"></p>
 </form>
 <div id="result" class="result hidden" aria-live="polite">
@@ -105,7 +94,6 @@ figcaption{padding:10px 3px 2px;color:var(--muted);font-size:14px;line-height:1.
 <p id="range-warning" class="warning hidden"></p>
 </div>
 </div>
-<div class="panel"><h2>Pokyny a nastavení</h2><p id="explanation"></p><ul id="notes" class="notes"></ul></div>
 <div class="panel"><h2>Obrázkové pokyny</h2><div id="figures" class="figures"></div></div>
 </section>
 </main>
@@ -215,20 +203,12 @@ async function volajChranenouOperaci(akce,parametry){
   return data.data;
 }
 let appData=null;
-function nastavJednotky(){
- const unit=document.getElementById("unit").value,inch=unit==="inch";
- document.getElementById("diameter-label").textContent="Efektivní průměr závitu d₂ ("+(inch?"inch":"mm")+")";
- document.getElementById("pitch-label").textContent=inch?"Počet závitů na palec (TPI)":"Stoupání závitu P (mm)";
- document.getElementById("pitch-help").textContent=inch?"Zadejte počet závitů na palec; aplikace použije stoupání 1/TPI.":"Metrické stoupání zadejte v milimetrech.";
- const example=appData?.priklady?.[unit];
+function nastavPriklad(){
+ const example=appData?.priklady?.mm;
  document.getElementById("diameter").value=example?.d2??"";
  document.getElementById("pitch").value=example?.stoupani??"";
 }
 function zformatujUhel(value){return Number(value).toLocaleString("cs-CZ",{minimumFractionDigits:0,maximumFractionDigits:4})+"°";}
-function vytvorPoznamky(items){
- const list=document.getElementById("notes");list.replaceChildren();
- for(const item of items||[]){const li=document.createElement("li");li.textContent=item.text||"";list.appendChild(li);}
-}
 function zobrazObrazky(items){
  const container=document.getElementById("figures");container.replaceChildren();
  for(const item of items||[]){
@@ -242,13 +222,9 @@ async function nactiObsah(){
  const {aplikace,obrazky}=await volajChranenouOperaci("nacti",null);
  if(!aplikace)throw new Error("Aplikace nebyla nalezena.");
  appData=aplikace;
- document.getElementById("app-category").textContent=aplikace.kategorie;
  document.getElementById("app-title").textContent=aplikace.nazev;
  document.getElementById("app-description").textContent=aplikace.popis;
- document.getElementById("app-instructions").textContent=aplikace.navod;
- document.getElementById("formula").textContent=aplikace.rovnice;
- document.getElementById("explanation").textContent=aplikace.vysvetleni;
- vytvorPoznamky(aplikace.poznamky);zobrazObrazky(obrazky);nastavJednotky();
+ zobrazObrazky(obrazky);nastavPriklad();
 }
 function otevriAplikaci(){
  document.getElementById("categories").classList.add("hidden");
@@ -264,7 +240,6 @@ function zavriAplikaci(){
 }
 document.getElementById("open-thread-app").addEventListener("click",event=>{event.preventDefault();otevriAplikaci();});
 document.getElementById("back-to-categories").addEventListener("click",zavriAplikaci);
-document.getElementById("unit").addEventListener("change",nastavJednotky);
 document.getElementById("calc-form").addEventListener("submit",async event=>{
  event.preventDefault();
  const message=document.getElementById("calc-message");message.textContent="";
@@ -273,11 +248,7 @@ document.getElementById("calc-form").addEventListener("submit",async event=>{
  if(!Number.isFinite(d2)||!Number.isFinite(pitch)||d2<=0||pitch<=0){message.textContent="Zadejte kladný průměr a stoupání.";return;}
  const button=event.currentTarget.querySelector('button[type="submit"]');button.disabled=true;button.textContent="Počítám…";
  try{
-  const result=await volajChranenouOperaci("vypocitej",{
-   jednotka:document.getElementById("unit").value,d2,stoupani:pitch,
-   smer_zavitu:document.getElementById("thread-direction").value,
-   smer_nastroje:document.getElementById("tool-direction").value
-  });
+  const result=await volajChranenouOperaci("vypocitej",{d2,stoupani:pitch});
   const row=Array.isArray(result)?result[0]:result;
   if(!row)throw new Error("Supabase nevrátil výsledek.");
   document.getElementById("angle-value").textContent=zformatujUhel(row.uhel);
