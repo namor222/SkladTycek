@@ -469,6 +469,17 @@ body{
             ZOBRAZENÍ SKLADU
         */
 
+        const formatMnozstvi = hodnota =>
+            Number(hodnota || 0).toLocaleString("cs-CZ", {
+                maximumFractionDigits: 3
+            });
+
+        const jePlatneMnozstvi = hodnota =>
+            Number.isFinite(hodnota) &&
+            hodnota > 0 &&
+            hodnota <= 999999999.999 &&
+            Math.abs(hodnota * 1000 - Math.round(hodnota * 1000)) < 1e-7;
+
         function zobrazSklad() {
 
             const seznam =
@@ -699,7 +710,7 @@ body{
 
                              const obsazeneRadky = tavba.objednavky
                                  .sort((a, b) => String(a.pruvodka).localeCompare(String(b.pruvodka), "cs"))
-                                 .map(obj => `<div class="obsazeno-radek"><span>${escapeHtml(obj.pruvodka)}</span><strong>${Number(obj.obsazeno)} ks</strong></div>`)
+                                 .map(obj => `<div class="obsazeno-radek"><span>${escapeHtml(obj.pruvodka)}</span><strong>${formatMnozstvi(obj.obsazeno)} ks</strong></div>`)
                                  .join("");
 
                             htmlAtesty += `
@@ -719,7 +730,7 @@ body{
                                     <p>
                                         Na skladě:
                                         <span class="${trida}">
-                                            ${tavba.pocet} ks
+                                            ${formatMnozstvi(tavba.pocet)} ks
                                         </span>
                                     </p>
 
@@ -750,11 +761,11 @@ body{
                                     <input
                                         type="number"
                                         id="odebrat${index}"
-                                        min="1"
+                                        min="0.001"
                                         max="${tavba.pocet}"
-                                        step="1"
-                                        inputmode="numeric"
-                                        placeholder="např. 10"
+                                        step="0.001"
+                                        inputmode="decimal"
+                                        placeholder="např. 10 nebo 0,5"
                                     >
 
                                     <br><br>
@@ -824,7 +835,7 @@ body{
 
                                 <div class="celkem">
                                     Celkem:
-                                    ${skupina.celkem} ks
+                                    ${formatMnozstvi(skupina.celkem)} ks
                                 </div>
 
                                 <div>
@@ -956,18 +967,10 @@ body{
                 KONTROLA POČTU
             */
 
-            if (
-                !Number.isInteger(
-                    pocetOdebrat
-                ) ||
-                pocetOdebrat <= 0
-            ) {
-
+            if (!jePlatneMnozstvi(pocetOdebrat)) {
                 chyba.textContent =
-                    "Zadej správný počet kusů.";
-
+                    "Zadej kladný počet nejvýše na tři desetinná místa, například 0,5.";
                 return;
-
             }
 
 
