@@ -216,7 +216,7 @@ Deno.serve(async (req: Request) => {
         return odpoved({overeno:true,data:{id:activated.id}});
       }
       if(akce==="odstranit_aktualni"||akce==="odstranit_verzi"){
-        const allowedStatuses=akce==="odstranit_aktualni"?["aktualni"]:["aktualni","vyrazeny"];
+        const allowedStatuses=akce==="odstranit_aktualni"?["aktualni"]:["aktualni","vyrazeny","test"];
         if(p.potvrzeno!==true||typeof p.id!=="string"||!/^[0-9a-f-]{36}$/i.test(p.id))return odpoved({chyba:"Potvrzeni nebo identifikator chybi."},400);
         const {data:v,error:ve}=await archiveQuery("id,nazev,mime,storage_path").eq("id",p.id).in("stav",allowedStatuses).maybeSingle();
         if(ve)return odpoved({chyba:"Aktualni dokument nelze overit."},500);
@@ -253,11 +253,12 @@ Deno.serve(async (req: Request) => {
       }
       if(akce==="nahrat"){
         const ext=typeof p.mime==="string"?Object.entries(MIME).find(([,mime])=>mime===p.mime)?.[0]:undefined;
-        if(!ext||typeof p.base64!=="string"||p.base64.length>6990508||typeof p.nahradit!=="boolean")return odpoved({chyba:"Nepovoleny typ nebo velikost."},400);
+        if(!ext||typeof p.base64!=="string"||p.base64.length>6990508||typeof p.nahradit!=="boolean"||(p.testovaci!==undefined&&typeof p.testovaci!=="boolean"))return odpoved({chyba:"Nepovolený typ, režim nebo velikost."},400);
+        const testovaci=p.testovaci===true;
         const {data:current,error:ce}=await archiveQuery("id,storage_path,mime").eq("stav","aktualni").maybeSingle();
         if(ce)return odpoved({chyba:"Nelze overit aktualni dokument."},500);
         if(Boolean(current)!==(p.nahradit===true))return odpoved({chyba:"Stav slozky se zmenil; obnovte stranku."},409);
-        if(current&&current.mime!==p.mime)return odpoved({chyba:"Novy dokument musi mit stejny format jako aktualni."},400);
+        if(current&&!testovaci&&current.mime!==p.mime)return odpoved({chyba:"Novy dokument musi mit stejny format jako aktualni."},400);
         let bytes:Uint8Array;try{bytes=Uint8Array.from(atob(p.base64),c=>c.charCodeAt(0))}catch{return odpoved({chyba:"Soubor nelze dekodovat."},400)}
         const ole=[0xd0,0xcf,0x11,0xe0,0xa1,0xb1,0x1a,0xe1].every((v,i)=>bytes[i]===v);
         const zip=bytes[0]===0x50&&bytes[1]===0x4b&&[0x03,0x05,0x07].includes(bytes[2]);
@@ -269,9 +270,9 @@ Deno.serve(async (req: Request) => {
         const folder=cislo+"."+String(verze).padStart(2,"0"),storagePath=machine+"/"+folder+"/"+folder+"."+ext,nazev=folder+"."+ext;
         const {error:ue}=await bucket.upload(storagePath,bytes,{contentType:p.mime as string,upsert:false,cacheControl:"0"});
         if(ue)return odpoved({chyba:"Nahrani selhalo."},409);
-        if(current){const {error:re}=await admin.from("technicka_dokumentace_verze").update({stav:"vyrazeny"}).eq("id",current.id);if(re){await bucket.remove([storagePath]);return odpoved({chyba:"Predchozi verzi se nepodarilo archivovat."},500)}}
-        const {data:saved,error:se}=await admin.from("technicka_dokumentace_verze").insert({typ:"serizovaci-listy",stroj:machine,cislo,storage_path:storagePath,nazev,mime:p.mime as string,stav:"aktualni",verze,revize:String(verze),nahrano_user:userId}).select("id,nazev,mime,stav,verze,revize,nahrano_at").single();
-        if(se){if(current)await admin.from("technicka_dokumentace_verze").update({stav:"aktualni"}).eq("id",current.id);await bucket.remove([storagePath]);return odpoved({chyba:"Verzi se nepodarilo ulozit."},409)}
+        if(current&&!testovaci){const {error:re}=await admin.from("technicka_dokumentace_verze").update({stav:"vyrazeny"}).eq("id",current.id);if(re){await bucket.remove([storagePath]);return odpoved({chyba:"Predchozi verzi se nepodarilo archivovat."},500)}}
+        const {data:saved,error:se}=await admin.from("technicka_dokumentace_verze").insert({typ:"serizovaci-listy",stroj:machine,cislo,storage_path:storagePath,nazev,mime:p.mime as string,stav:testovaci?"test":"aktualni",verze,revize:String(verze),nahrano_user:userId}).select("id,nazev,mime,stav,verze,revize,nahrano_at").single();
+        if(se){if(current&&!testovaci)await admin.from("technicka_dokumentace_verze").update({stav:"aktualni"}).eq("id",current.id);await bucket.remove([storagePath]);return odpoved({chyba:"Verzi se nepodarilo ulozit."},409)}
         return odpoved({overeno:true,data:saved});
       }
       const { data: items, error: listError } = await bucket.list(prefix, { limit: 30, sortBy: { column: "name", order: "asc" } });
