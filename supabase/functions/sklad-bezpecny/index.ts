@@ -178,6 +178,10 @@ Deno.serve(async (req: Request) => {
     const fifoKlice = ["p_material", "p_druh", "p_rozmer", "p_tavba",
       "p_delka_mm", "p_pocet", "p_pruvodka", "p_obsazeno"];
     const textPole = (v: unknown) => typeof v === "string" && v.length > 0 && v.length <= 500;
+    const platneDesetinneMnozstvi = (hodnota: unknown) =>
+      typeof hodnota === "number" && Number.isFinite(hodnota) &&
+      hodnota > 0 && hodnota <= 999999999.999 &&
+      Math.abs(hodnota * 1000 - Math.round(hodnota * 1000)) < 1e-7;
     const platneFifo = fifo !== null && typeof fifo === "object" && !Array.isArray(fifo) &&
       Object.keys(fifo).length === fifoKlice.length &&
       fifoKlice.every(k => Object.prototype.hasOwnProperty.call(fifo, k)) &&
@@ -185,7 +189,7 @@ Deno.serve(async (req: Request) => {
       typeof fifo.p_rozmer === "number" && Number.isFinite(fifo.p_rozmer) && fifo.p_rozmer > 0 &&
 
       typeof fifo.p_delka_mm === "number" && Number.isFinite(fifo.p_delka_mm) && fifo.p_delka_mm > 0 &&
-      Number.isSafeInteger(fifo.p_pocet) && fifo.p_pocet > 0 &&
+      platneDesetinneMnozstvi(fifo.p_pocet) &&
       (fifo.p_pruvodka === null || (typeof fifo.p_pruvodka === "string" && fifo.p_pruvodka.length <= 500)) &&
       Number.isSafeInteger(fifo.p_obsazeno) && fifo.p_obsazeno >= 0;
     // Podepsane ID jiz vlozeneho skenu; nezasahuje do AI ani do archivu fotek.
