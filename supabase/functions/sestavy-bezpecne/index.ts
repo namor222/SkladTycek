@@ -70,21 +70,28 @@ async function signedUrl(admin: ReturnType<typeof createClient>, bucketName: str
 async function catalog(admin: ReturnType<typeof createClient>, machine: string, type: ResourceType) {
   if (type === "vykresy" || type === "serizovaci-listy" || type === "postupy") {
     let query = admin.from("technicka_dokumentace_verze")
-      .select("cislo,nazev,verze,revize,nahrano_at")
-      .eq("typ", type).eq("stav", "aktualni").order("cislo").order("verze", { ascending: false }).limit(2000);
-    query = type === "vykresy" ? query.is("stroj", null) : query.eq("stroj", machine);
+      .select("id,cislo,nazev,verze,revize,nahrano_at,stav")
+      .eq("typ", type).order("cislo").order("verze", { ascending: false }).limit(2000);
+    query = type === "vykresy" ? query.is("stroj", null).eq("stav", "aktualni")
+      : type === "serizovaci-listy" ? query.eq("stroj", machine).in("stav", ["aktualni", "test"])
+      : query.eq("stroj", machine).eq("stav", "aktualni");
     const { data, error } = await query;
     if (error) throw new Error("Katalog dokumentů nelze načíst.");
     const unique = new Map<string, Record<string, unknown>>();
-    for (const row of data ?? []) if (!unique.has(row.cislo)) unique.set(row.cislo, { klic: row.cislo, nazev: row.cislo, soubor: row.nazev, verze: row.verze, revize: row.revize });
+    for (const row of data ?? []) {
+      if (row.stav === "test") unique.set("test:" + row.id, { klic: "test:" + row.id, nazev: row.cislo, soubor: row.nazev, verze: row.verze, revize: row.revize, testovaci: true });
+      else if (!unique.has(row.cislo)) unique.set(row.cislo, { klic: row.cislo, nazev: row.cislo, soubor: row.nazev, verze: row.verze, revize: row.revize, testovaci: false });
+    }
     return [...unique.values()];
   }
   if (type === "programy") {
     const { data, error } = await admin.from("programy_archiv")
-      .select("slozka,verze,hlavni_soubor,protivreteno_soubor").eq("stroj", machine).eq("aktualni", true)
-      .order("slozka").limit(1000);
+      .select("id,slozka,verze,hlavni_soubor,protivreteno_soubor,testovaci").eq("stroj", machine)
+      .or("aktualni.eq.true,testovaci.eq.true").order("slozka").order("verze", { ascending: false }).limit(1000);
     if (error) throw new Error("Katalog programů nelze načíst.");
-    return (data ?? []).map(row => ({ klic: row.slozka, nazev: row.slozka, verze: row.verze, hlavni: row.hlavni_soubor, protivreteno: row.protivreteno_soubor }));
+    return (data ?? []).map(row => row.testovaci
+      ? ({ klic: "test:" + row.id, nazev: row.slozka, verze: row.verze, hlavni: row.hlavni_soubor, protivreteno: row.protivreteno_soubor, testovaci: true })
+      : ({ klic: row.slozka, nazev: row.slozka, verze: row.verze, hlavni: row.hlavni_soubor, protivreteno: row.protivreteno_soubor, testovaci: false }));
   }
   if (type === "doplnkove") {
     const { data, error } = await admin.from("doplnkove_slozky").select("nazev").order("poradi").limit(500);
@@ -110,6 +117,18 @@ async function resolveResource(admin: ReturnType<typeof createClient>, machine: 
   const type = item.typ as ResourceType;
   const key = String(item.zdroj_klic);
   if (type === "vykresy" || type === "serizovaci-listy" || type === "postupy") {
+    if (type === "serizovaci-listy" && key.startsWith("test:")) {
+      const testId = key.slice(5);
+      if (!isUuid(testId)) return { dostupny: false, testovaci: true, nazev: "Neplatný testovací list", odkazy: [] };
+      const { data, error } = await admin.from("technicka_dokumentace_verze").select("id,cislo,nazev,storage_path,verze,revize,nahrano_at")
+        .eq("id", testId).eq("typ", type).eq("stroj", machine).eq("stav", "test").maybeSingle();
+      if (error) throw new Error("Testovací seřizovací list nelze načíst.");
+      if (!data) return { dostupny: false, testovaci: true, nazev: key, odkazy: [] };
+      const bucketName = "serizovaci-listy";
+      const url = await signedUrl(admin, bucketName, data.storage_path);
+      return { dostupny: !!url, testovaci: true, nazev: data.nazev, verze: data.verze, revize: data.revize,
+        nahrano_at: data.nahrano_at, odkazy: url ? [{ nazev: data.nazev, url }] : [] };
+    }
     let query = admin.from("technicka_dokumentace_verze").select("cislo,nazev,storage_path,verze,revize,nahrano_at")
       .eq("typ", type).eq("cislo", key).eq("stav", "aktualni").order("verze", { ascending: false }).limit(1);
     query = type === "vykresy" ? query.is("stroj", null) : query.eq("stroj", machine);
@@ -122,6 +141,21 @@ async function resolveResource(admin: ReturnType<typeof createClient>, machine: 
       nahrano_at: data.nahrano_at, odkazy: url ? [{ nazev: data.nazev, url }] : [] };
   }
   if (type === "programy") {
+    if (key.startsWith("test:")) {
+      const testId = key.slice(5);
+      if (!isUuid(testId)) return { dostupny: false, testovaci: true, nazev: "Neplatná testovací verze", odkazy: [] };
+      const { data, error } = await admin.from("programy_archiv").select("id,slozka,verze,hlavni_soubor,protivreteno_soubor,vytvoreno")
+        .eq("id", testId).eq("stroj", machine).eq("testovaci", true).maybeSingle();
+      if (error) throw new Error("Testovací program nelze načíst.");
+      if (!data) return { dostupny: false, testovaci: true, nazev: key, odkazy: [] };
+      const prefix = `${machine}/${data.slozka}/${String(data.verze).padStart(2, "0")}/`;
+      const odkazy = [];
+      for (const nazev of [data.hlavni_soubor, data.protivreteno_soubor]) {
+        const url = await signedUrl(admin, "programy", prefix + nazev);
+        if (url) odkazy.push({ nazev, url });
+      }
+      return { dostupny: odkazy.length === 2, testovaci: true, nazev: data.slozka, verze: data.verze, nahrano_at: data.vytvoreno, odkazy };
+    }
     const { data, error } = await admin.from("programy_archiv").select("verze,hlavni_soubor,protivreteno_soubor,vytvoreno")
       .eq("stroj", machine).eq("slozka", key).eq("aktualni", true).maybeSingle();
     if (error) throw new Error("Program nelze načíst.");
