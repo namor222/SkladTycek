@@ -174,7 +174,7 @@ Deno.serve(async (req: Request) => {
       if (folderError || !folder) return odpoved({ chyba: "Slozka programu neexistuje." }, 404);
 
       const { data: versions, error: versionsError } = await admin.from("programy_archiv")
-        .select("id,verze,aktualni,vytvoreno,hlavni_soubor,protivreteno_soubor")
+        .select("id,verze,aktualni,testovaci,vytvoreno,hlavni_soubor,protivreteno_soubor")
         .eq("stroj", machine).eq("slozka", cislo).order("verze", { ascending: false });
       if (versionsError) return odpoved({ chyba: "Nelze nacist archiv programu." }, 500);
       const list = versions ?? [];
@@ -208,6 +208,8 @@ Deno.serve(async (req: Request) => {
       if (akce === "nahrat_sadu") {
         const code = cislo.match(/ O([0-9]{4})$/)?.[1];
         const programCode = code ? "O" + code : (typeof p.program === "string" && /^O[0-9]{4}$/.test(p.program) ? p.program : null);
+        if (p.testovaci !== undefined && typeof p.testovaci !== "boolean") return odpoved({ chyba: "Neplatný režim nahrání." }, 400);
+        const testovaci = p.testovaci === true;
         const mainBytes = decodeProgram(p.hlavni_base64);
         const counterBytes = decodeProgram(p.protivreteno_base64);
         if (!programCode || !mainBytes || !counterBytes) {
@@ -230,7 +232,7 @@ Deno.serve(async (req: Request) => {
           await bucket.remove([mainPath]);
           return odpoved({ chyba: "Program protivretena se nepodarilo nahrat." }, 409);
         }
-        const priorCurrent = rows.find(row => row.aktualni);
+        const priorCurrent = testovaci ? null : rows.find(row => row.aktualni);
         if (priorCurrent) {
           const { error } = await admin.from("programy_archiv").update({ aktualni: false }).eq("id", priorCurrent.id);
           if (error) {
@@ -239,7 +241,7 @@ Deno.serve(async (req: Request) => {
           }
         }
         const { data: inserted, error: insertError } = await admin.from("programy_archiv").insert({
-          stroj: machine, slozka: cislo, verze, hlavni_soubor: hlavni, protivreteno_soubor: protivreteno, aktualni: true
+          stroj: machine, slozka: cislo, verze, hlavni_soubor: hlavni, protivreteno_soubor: protivreteno, aktualni: !testovaci, testovaci
         }).select("id").single();
         if (insertError) {
           if (priorCurrent) await admin.from("programy_archiv").update({ aktualni: true }).eq("id", priorCurrent.id);
@@ -249,7 +251,7 @@ Deno.serve(async (req: Request) => {
         return odpoved({ overeno: true, data: { id: inserted.id, verze } });
       }
       if (akce === "nastavit_aktualni") {
-        if (!validId(p.id) || !list.some(row => row.id === p.id)) return odpoved({ chyba: "Vybrana verze neexistuje." }, 404);
+        if (!validId(p.id) || !list.some(row => row.id === p.id && !row.testovaci)) return odpoved({ chyba: "Vybraná běžná verze neexistuje; testovací verzi nelze nastavit jako aktivní." }, 404);
         const { error: clearError } = await admin.from("programy_archiv").update({ aktualni: false })
           .eq("stroj", machine).eq("slozka", cislo);
         if (clearError) return odpoved({ chyba: "Aktualni verzi se nepodarilo zmenit." }, 500);
@@ -267,7 +269,7 @@ Deno.serve(async (req: Request) => {
         const { error: deleteError } = await admin.from("programy_archiv").delete().eq("id", row.id);
         if (deleteError) return odpoved({ chyba: "Zaznam verze se nepodarilo odstranit." }, 500);
         if (row.aktualni) {
-          const next = list.filter(item => item.id !== row.id).sort((a, b) => b.verze - a.verze)[0];
+          const next = list.filter(item => item.id !== row.id && !item.testovaci).sort((a, b) => b.verze - a.verze)[0];
           if (next) {
             const { error: clearError } = await admin.from("programy_archiv").update({ aktualni: false })
               .eq("stroj", machine).eq("slozka", cislo);
