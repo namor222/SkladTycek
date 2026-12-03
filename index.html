@@ -1082,7 +1082,7 @@
                 </a>
 
                 <!-- OBJEDNÁVKY: zatím pouze vizuální položka bez odkazu -->
-                <div class="menu-card menu-card--placeholder" aria-disabled="true" aria-label="Objednávky – připravujeme">
+                <div id="objednavkyButton" class="menu-card menu-card--placeholder role-hidden" aria-disabled="true" aria-label="Objednávky – připravujeme">
                     <div class="warehouse-icon order-icon" aria-hidden="true">
                         <svg viewBox="0 0 64 64" focusable="false">
                             <path d="M7 11h7l7 31h30l6-21H18"></path>
@@ -1247,6 +1247,7 @@
                     .maybeSingle();
                 if (!chybaRole && uzivatel?.role === "vedeni") {
                     document.getElementById("skladVyrobkuLink").classList.remove("role-hidden");
+                    document.getElementById("objednavkyButton").classList.remove("role-hidden");
                 }
                 document.body.style.display = "block";
             } catch (error) {
