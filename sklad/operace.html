@@ -294,7 +294,7 @@ function zobrazStav(){
  }).join('')+'</tr>').join('')+'</tbody></table>';
 }
 function zobrazPruvodky(){
- const matches=rezervace.filter(o=>identita(o)===identita(detail.prijem));
+ const matches=rezervace.filter(o=>Number(o.material_id)===id&&identita(o)===identita(detail.prijem));
  pruvEl.innerHTML=matches.length?'<div class="table-wrap"><table><thead><tr><th>PRŮVODKA</th><th>OBSAZENO</th><th>AKCE</th></tr></thead><tbody>'+matches.map(o=>'<tr><td>'+esc(o.pruvodka)+'</td><td class="obsazeno">'+esc(o.obsazeno)+'</td><td>'+(document.getElementById('spravaPruvodek').hidden?'':'<button type="button" class="upravit-pruvodku" data-pruvodka-id="'+esc(o.id)+'">UPRAVIT</button>')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">Zatím není evidovaná žádná obsazená průvodka.</p>';
 }
 async function nactiPodrobnouHistoriiBezpecne(session) {
