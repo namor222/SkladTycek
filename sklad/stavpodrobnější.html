@@ -192,7 +192,7 @@
             const delka = zaznam.delka_mm ?? delkyPodleId.get(String(zaznam.material_id));
             if (delka == null) return [];
             const klic = klicMaterialu({...zaznam, delka_mm: delka});
-            return obsazeneObjednavky.filter(o => klicMaterialu(o) === klic && Number(o.obsazeno) > 0);
+            return obsazeneObjednavky.filter(o => Number(o.material_id) === Number(zaznam.material_id) && klicMaterialu(o) === klic && Number(o.obsazeno) > 0);
         }
         const seznam = document.getElementById("seznam");
         function escapeHtml(hodnota) {
