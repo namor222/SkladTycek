@@ -608,7 +608,9 @@ body{
                      Object.values(skupina.tavby).forEach(tavba => {
                          if (normalizuj(tavba.tavba) === normalizuj(obj.tavba) &&
                              Number(obj.obsazeno) > 0) {
-                             tavba.objednavky.push(obj);
+                             const predchozi = tavba.objednavky.find(o => String(o.pruvodka || "").trim().toLocaleUpperCase("cs") === String(obj.pruvodka || "").trim().toLocaleUpperCase("cs"));
+                             if (predchozi) predchozi.obsazeno = Number(predchozi.obsazeno || 0) + Number(obj.obsazeno || 0);
+                             else tavba.objednavky.push({...obj});
                          }
                      });
                  });
@@ -874,7 +876,7 @@ body{
             const zbyvaInput = document.getElementById("zbyvaZakazka" + index);
             if (!tavba || !pruvodkaInput || !input || !zbyvaInput) return;
             const pruvodka = pruvodkaInput.value.trim().toLocaleUpperCase("cs");
-            const existujici = ulozeneObjednavky.find(o =>
+            const existujici = ulozeneObjednavky.filter(o =>
                 String(o.pruvodka || "").trim().toLocaleUpperCase("cs") === pruvodka &&
                 String(o.material || "").trim().toLocaleUpperCase("cs") === String(tavba.material || "").trim().toLocaleUpperCase("cs") &&
                 String(o.druh || "").trim().toLocaleUpperCase("cs") === String(tavba.druh || "").trim().toLocaleUpperCase("cs") &&
@@ -882,9 +884,10 @@ body{
                 Number(o.delka_mm) === Number(tavba.delka_mm) &&
                 String(o.tavba || "").trim().toLocaleUpperCase("cs") === String(tavba.tavba || "").trim().toLocaleUpperCase("cs")
             );
+            const obsazenoPrudovkou = existujici.reduce((suma, o) => suma + Number(o.obsazeno || 0), 0);
             const pocet = Number(input.value);
-            if (pruvodka && existujici && Number.isSafeInteger(pocet) && pocet >= 0) {
-                zbyvaInput.value = String(Math.max(0, Number(existujici.obsazeno) - pocet));
+            if (pruvodka && existujici.length && Number.isSafeInteger(pocet) && pocet >= 0) {
+                zbyvaInput.value = String(Math.max(0, obsazenoPrudovkou - pocet));
             } else if (!pruvodka) {
                 zbyvaInput.value = "0";
             } else {
