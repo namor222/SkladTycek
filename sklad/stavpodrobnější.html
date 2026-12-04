@@ -245,7 +245,6 @@
                 return a.localeCompare(b, "cs");
             });
             seznam.className = "";
-            const jizZobrazene = new Set();
             seznam.innerHTML = nazvy.map(material => {
                 const serazene = [...skupiny.get(material)].sort((a, b) => {
                     const rozmerA = String(a.rozmer ?? "").trim();
@@ -278,9 +277,7 @@
                     if (klic === "obsazeno") {
                         const delka = zaznam.delka_mm ?? delkyPodleId.get(String(zaznam.material_id));
                         const identita = delka == null ? null : klicMaterialu({...zaznam, delka_mm: delka});
-                        const objednavky = identita && !jizZobrazene.has(identita)
-                            ? objednavkyProRadek(zaznam) : [];
-                        if (identita && objednavky.length) jizZobrazene.add(identita);
+                        const objednavky = identita ? objednavkyProRadek(zaznam) : [];
                         const obsah = objednavky.map(o =>
                             `<div>${escapeHtml(o.pruvodka)}: ${escapeHtml(o.obsazeno)} ks</div>`
                         ).join("");
