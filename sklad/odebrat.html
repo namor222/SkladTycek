@@ -547,8 +547,7 @@ body{
                     const hlavniKlic =
                         material + "|" +
                         druh + "|" +
-                        String(rozmer) + "|" +
-                        String(delkaMm);
+                        String(rozmer);
 
                     if (!skupiny[hlavniKlic]) {
 
@@ -556,7 +555,6 @@ body{
                             material: material,
                             druh: druh,
                             rozmer: rozmer,
-                            delka_mm: delkaMm,
                             celkem: 0,
                             tavby: {}
                         };
@@ -564,10 +562,11 @@ body{
 
                     const tavba =
                         String(polozka.tavba || "");
+                    const klicTavby = tavba + "|" + String(delkaMm);
 
-                    if (!skupiny[hlavniKlic].tavby[tavba]) {
+                    if (!skupiny[hlavniKlic].tavby[klicTavby]) {
 
-                        skupiny[hlavniKlic].tavby[tavba] = {
+                        skupiny[hlavniKlic].tavby[klicTavby] = {
                             material: material,
                             druh: druh,
                             rozmer: rozmer,
@@ -579,7 +578,7 @@ body{
                     }
 
                     const tavbaObj =
-                        skupiny[hlavniKlic].tavby[tavba];
+                        skupiny[hlavniKlic].tavby[klicTavby];
 
                     const radekPocet =
                         Number(polozka.pocet || 0);
@@ -603,10 +602,10 @@ body{
                  Object.values(skupiny).forEach(skupina => {
                      if (normalizuj(skupina.material) !== normalizuj(obj.material) ||
                          normalizuj(skupina.druh) !== normalizuj(obj.druh) ||
-                         !stejnyRozmer(skupina.rozmer, obj.rozmer) ||
-                         !stejnyRozmer(skupina.delka_mm, obj.delka_mm)) return;
+                         !stejnyRozmer(skupina.rozmer, obj.rozmer)) return;
                      Object.values(skupina.tavby).forEach(tavba => {
                          if (normalizuj(tavba.tavba) === normalizuj(obj.tavba) &&
+                             stejnyRozmer(tavba.delka_mm, obj.delka_mm) &&
                              Number(obj.obsazeno) > 0) {
                              const predchozi = tavba.objednavky.find(o => String(o.pruvodka || "").trim().toLocaleUpperCase("cs") === String(obj.pruvodka || "").trim().toLocaleUpperCase("cs"));
                              if (predchozi) predchozi.obsazeno = Number(predchozi.obsazeno || 0) + Number(obj.obsazeno || 0);
@@ -727,6 +726,7 @@ body{
                                         <span class="cislo-tavby">
                                             ${escapeHtml(tavba.tavba)}
                                         </span>
+                                        · délka ${formatMnozstvi(tavba.delka_mm)} mm
                                     </h3>
 
                                     <p>
