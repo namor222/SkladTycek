@@ -480,6 +480,11 @@ body{
             hodnota <= 999999999.999 &&
             Math.abs(hodnota * 1000 - Math.round(hodnota * 1000)) < 1e-7;
 
+        function normalizujTavbu(hodnota) {
+            const tavba = String(hodnota ?? "").trim().toLocaleUpperCase("cs");
+            return /^\d+$/.test(tavba) ? (tavba.replace(/^0+(?=\d)/, "") || "0") : tavba;
+        }
+
         function zobrazSklad() {
 
             const seznam =
@@ -560,9 +565,8 @@ body{
                         };
                     }
 
-                    const tavba =
-                        String(polozka.tavba || "");
-                    const klicTavby = tavba + "|" + String(delkaMm);
+                    const tavba = normalizujTavbu(polozka.tavba);
+                    const klicTavby = tavba;
 
                     if (!skupiny[hlavniKlic].tavby[klicTavby]) {
 
@@ -571,7 +575,7 @@ body{
                             druh: druh,
                             rozmer: rozmer,
                             tavba: tavba,
-                            delka_mm: delkaMm,
+                            delka_mm: 0,
                             pocet: 0,
                             objednavky: []
                         };
@@ -604,8 +608,7 @@ body{
                          normalizuj(skupina.druh) !== normalizuj(obj.druh) ||
                          !stejnyRozmer(skupina.rozmer, obj.rozmer)) return;
                      Object.values(skupina.tavby).forEach(tavba => {
-                         if (normalizuj(tavba.tavba) === normalizuj(obj.tavba) &&
-                             stejnyRozmer(tavba.delka_mm, obj.delka_mm) &&
+                         if (normalizujTavbu(tavba.tavba) === normalizujTavbu(obj.tavba) &&
                              Number(obj.obsazeno) > 0) {
                              const predchozi = tavba.objednavky.find(o => String(o.pruvodka || "").trim().toLocaleUpperCase("cs") === String(obj.pruvodka || "").trim().toLocaleUpperCase("cs"));
                              if (predchozi) predchozi.obsazeno = Number(predchozi.obsazeno || 0) + Number(obj.obsazeno || 0);
@@ -880,8 +883,7 @@ body{
                 String(o.material || "").trim().toLocaleUpperCase("cs") === String(tavba.material || "").trim().toLocaleUpperCase("cs") &&
                 String(o.druh || "").trim().toLocaleUpperCase("cs") === String(tavba.druh || "").trim().toLocaleUpperCase("cs") &&
                 Number(o.rozmer) === Number(tavba.rozmer) &&
-                Number(o.delka_mm) === Number(tavba.delka_mm) &&
-                String(o.tavba || "").trim().toLocaleUpperCase("cs") === String(tavba.tavba || "").trim().toLocaleUpperCase("cs")
+                normalizujTavbu(o.tavba) === normalizujTavbu(tavba.tavba)
             );
             const obsazenoPrudovkou = existujici.reduce((suma, o) => suma + Number(o.obsazeno || 0), 0);
             const pocet = Number(input.value);
@@ -1029,7 +1031,7 @@ body{
                 p_druh: String(tavba.druh),
                 p_rozmer: Number(tavba.rozmer),
                 p_tavba: String(tavba.tavba),
-                p_delka_mm: Number(tavba.delka_mm),
+                p_delka_mm: 0,
                 p_pocet: pocetOdebrat,
                 p_pruvodka: pruvodka || null,
                 p_obsazeno: zbyvaZakazka
