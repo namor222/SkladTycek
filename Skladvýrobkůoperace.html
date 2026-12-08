@@ -26,7 +26,7 @@ body{display:none;min-height:100vh;min-height:100dvh;font-family:Arial,Helvetica
 .menu-link:hover .menu-card,.menu-link:focus-visible .menu-card{transform:translateY(-2px);border-color:#c6d3df;box-shadow:0 12px 28px rgba(24,45,72,.14)}
 .menu-link:focus-visible{outline:3px solid #1688f5;outline-offset:3px;border-radius:9px}
 .card-stav{--accent:#1688ef}.card-operace{--accent:#20b75a}.card-historie{--accent:#647991}
-.card-kooperace{--accent:#f28c28}.card-expedice{--accent:#dc2626}
+.card-kooperace{--accent:#f28c28}.card-expedice{--accent:#dc2626}.card-odstredeno{--accent:#16885a}
 .icon{width:56px;height:56px;display:flex;align-items:center;justify-content:center;color:var(--accent)}
 .icon svg{width:46px;height:46px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .card-text{min-width:0}.card-title{display:block;margin-bottom:5px;color:#101d33;font-size:20px;line-height:1.15;font-weight:800}
@@ -62,6 +62,9 @@ body{background:linear-gradient(rgba(255,255,255,.73),rgba(255,255,255,.84)),url
 </a>
 <a class="menu-link" href="operaceskladvyrobku.html" aria-label="Přidat zkontrolované kusy na sklad">
 <div class="menu-card card-operace"><div class="icon" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="18"/><path d="M24 14v20M14 24h20"/></svg></div><div class="card-text"><span class="card-title">Přidat</span><span class="card-description">Zapsat zkontrolované dobré kusy k expedici.</span></div><span class="arrow" aria-hidden="true">›</span></div>
+</a>
+<a class="menu-link" href="odstredeno.html" aria-label="Otevřít evidenci odstředěných výrobků">
+<div class="menu-card card-odstredeno"><div class="icon" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="17"/><path d="M24 7v7M24 34v7M7 24h7M34 24h7M12 12l5 5M31 31l5 5M36 12l-5 5M17 31l-5 5"/><circle cx="24" cy="24" r="5"/></svg></div><div class="card-text"><span class="card-title">Odstředěno</span><span class="card-description">Evidence kusů po odstředění.</span></div><span class="arrow" aria-hidden="true">›</span></div>
 </a>
 <a class="menu-link" href="kooperace.html" aria-label="Otevřít kooperace">
 <div class="menu-card card-kooperace"><div class="icon" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M8 14h12l4 5h16M8 34h12l4-5h16"/><circle cx="9" cy="14" r="3"/><circle cx="9" cy="34" r="3"/><circle cx="39" cy="24" r="3"/><path d="M25 19v10"/></svg></div><div class="card-text"><span class="card-title">Kooperace</span><span class="card-description">Kooperace skladu výrobků.</span></div><span class="arrow" aria-hidden="true">›</span></div>
