@@ -25,7 +25,8 @@ body{display:none;min-height:100vh;min-height:100dvh;font-family:Arial,Helvetica
 .menu-card:before{content:"";position:absolute;inset:0 auto 0 0;width:6px;background:var(--accent)}
 .menu-link:hover .menu-card,.menu-link:focus-visible .menu-card{transform:translateY(-2px);border-color:#c6d3df;box-shadow:0 12px 28px rgba(24,45,72,.14)}
 .menu-link:focus-visible{outline:3px solid #1688f5;outline-offset:3px;border-radius:9px}
-.card-stav{--accent:#1688ef}.card-operace{--accent:#20b75a}.card-kooperace{--accent:#647991}
+.card-stav{--accent:#1688ef}.card-operace{--accent:#20b75a}.card-historie{--accent:#647991}
+.card-kooperace{--accent:#647991}
 .icon{width:56px;height:56px;display:flex;align-items:center;justify-content:center;color:var(--accent)}
 .icon svg{width:46px;height:46px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .card-text{min-width:0}.card-title{display:block;margin-bottom:5px;color:#101d33;font-size:20px;line-height:1.15;font-weight:800}
@@ -64,6 +65,9 @@ body{background:linear-gradient(rgba(255,255,255,.73),rgba(255,255,255,.84)),url
 </a>
 <a class="menu-link" href="kooperace.html" aria-label="Otevřít kooperace">
 <div class="menu-card card-kooperace"><div class="icon" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M8 14h12l4 5h16M8 34h12l4-5h16"/><circle cx="9" cy="14" r="3"/><circle cx="9" cy="34" r="3"/><circle cx="39" cy="24" r="3"/><path d="M25 19v10"/></svg></div><div class="card-text"><span class="card-title">Kooperace</span><span class="card-description">Kooperace skladu výrobků.</span></div><span class="arrow" aria-hidden="true">›</span></div>
+</a>
+<a class="menu-link" href="historieskladuvyrobku.html" aria-label="Otevřít historii skladu výrobků">
+<div class="menu-card card-historie"><div class="icon" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="currentColor"/><path d="M24 12v13l9 6" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="card-text"><span class="card-title">Historie</span><span class="card-description">Přehled pohybů a operací výrobků.</span></div><span class="arrow" aria-hidden="true">›</span></div>
 </a>
 </nav>
 </div></main></div>
