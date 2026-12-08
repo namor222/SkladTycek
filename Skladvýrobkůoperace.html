@@ -11,25 +11,26 @@
 .brand{display:flex;align-items:center;gap:15px}.brand img{width:48px;height:48px;object-fit:contain}
 h1{font-size:clamp(26px,3vw,36px);line-height:1.15;margin:0;font-weight:800;letter-spacing:-.03em}.subtitle{margin:5px 0 0;color:var(--muted)}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 17px;border:1px solid var(--line);border-radius:11px;background:#fff;color:var(--text);text-decoration:none;font-weight:800}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
-.card{position:relative;display:grid;grid-template-columns:62px minmax(0,1fr) 22px;gap:18px;align-items:center;min-height:170px;padding:25px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);text-decoration:none;color:inherit;transition:transform .16s,border-color .16s,box-shadow .16s}
-.card:before{content:"";position:absolute;inset:0 auto 0 0;width:5px;border-radius:16px 0 0 16px;background:var(--blue)}
-.card:hover{transform:translateY(-2px);border-color:#b7c9da;box-shadow:0 16px 34px rgba(18,43,69,.11)}
-.icon{width:58px;height:58px;border:1px solid #d5e5f3;border-radius:14px;display:grid;place-items:center;background:#f2f8fe;color:var(--blue)}
-.icon svg{width:31px;height:31px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.card h2{margin:0 0 7px;font-size:23px;line-height:1.2}.card p{margin:0;color:var(--muted);max-width:530px}.card small{display:block;margin-top:12px;color:#60758d;font-weight:800;letter-spacing:.04em;text-transform:uppercase}.arrow{font-size:27px;color:#9badbe}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.card{--accent:var(--blue);position:relative;display:grid;grid-template-columns:75px minmax(0,1fr) 34px;gap:0;align-items:center;min-height:112px;padding:19px 22px 19px 27px;background:rgba(255,255,255,.94);border:1px solid #dce4ec;border-radius:9px;box-shadow:0 7px 22px rgba(24,45,72,.09);text-decoration:none;color:inherit;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease;overflow:hidden}
+.card:before{content:"";position:absolute;inset:0 auto 0 0;width:6px;background:var(--accent)}
+.card:hover,.card:focus-visible{transform:translateY(-2px);border-color:#b8d4ef;box-shadow:0 12px 28px rgba(24,45,72,.14)}
+.card:focus-visible{outline:3px solid #1688f5;outline-offset:3px}
+.icon{width:56px;height:56px;display:flex;align-items:center;justify-content:center;color:var(--accent)}
+.icon svg{width:46px;height:46px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.card h2{margin:0 0 7px;font-size:19px;line-height:1.2;font-weight:800}.card p{margin:0;color:var(--muted);font-size:14px;line-height:1.45;max-width:530px}.card small{display:inline-block;margin-top:9px;color:#6f8097;font-weight:800;font-size:11px;letter-spacing:.04em;text-transform:uppercase}.arrow{font-size:30px;color:#b7c5d4;justify-self:end}
 .message{margin:0 0 16px;padding:14px;border:1px solid #e6b5b8;border-radius:10px;background:#fff0f0;color:#88272c}.hidden{display:none}
-@media(max-width:700px){.page{padding:16px 13px 36px}.top{align-items:flex-start;margin-bottom:18px}.brand{gap:10px}.brand img{width:38px;height:38px}.subtitle{font-size:13px}.btn{min-height:40px;padding:0 12px}.grid{grid-template-columns:1fr;gap:12px}.card{min-height:142px;padding:18px;grid-template-columns:50px minmax(0,1fr) 18px;gap:13px}.icon{width:48px;height:48px}.icon svg{width:26px;height:26px}.card h2{font-size:20px}.card p{font-size:14px}}
+@media(max-width:700px){.page{padding:16px 13px 36px}.top{align-items:flex-start;margin-bottom:18px}.brand{gap:10px}.brand img{width:38px;height:38px}.subtitle{font-size:13px}.btn{min-height:40px;padding:0 12px}.grid{grid-template-columns:1fr;gap:12px}.card{min-height:112px;padding:16px 15px 16px 20px;grid-template-columns:62px minmax(0,1fr) 22px}.icon{width:48px;height:48px}.icon svg{width:40px;height:40px}.card h2{font-size:18px}}
 </style></head>
 <body><main class="page">
 <header class="top"><div class="brand"><img src="logo.png" alt="KovoHladil"><div><h1>Sklad výrobků</h1><p class="subtitle">Vyberte část evidence výrobků</p></div></div><a class="btn" href="index.html">← Zpět</a></header>
 <p id="accessMessage" class="message hidden" role="alert"></p>
 <nav class="grid" aria-label="Části skladu výrobků">
-<a class="card" href="stavskladuvyrobků.html">
+<a class="card" style="--accent:#1688ef" href="stavskladuvyrobků.html" aria-label="Otevřít stav skladu výrobků">
 <span class="icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M4 27h24M7 27V12l9-5 9 5v15M11 16h10M11 20h10M13 24h6"/><path d="M5 8h5M22 5h5"/></svg></span>
 <span><h2>Stav skladu výrobků</h2><p>Přehled stavu hotových a rozpracovaných výrobků.</p><small>Otevřít stav skladu</small></span><span class="arrow" aria-hidden="true">›</span>
 </a>
-<a class="card" href="operaceskladvyrobku.html">
+<a class="card" style="--accent:#16a085" href="operaceskladvyrobku.html" aria-label="Otevřít operace skladu výrobků">
 <span class="icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M5 6h22v20H5zM10 11h12M10 16h12M10 21h7"/><path d="m22 22 2 2 4-5"/></svg></span>
 <span><h2>Operace skladu výrobků</h2><p>Evidence výroby, kooperací, vstupní kontroly a expedice.</p><small>Otevřít operace</small></span><span class="arrow" aria-hidden="true">›</span>
 </a></nav></main><script>
@@ -41,6 +42,6 @@ async function browserKey(){if(!window.isSecureContext||!crypto.subtle||!window.
 function b64url(buffer){let s="";for(const b of new Uint8Array(buffer))s+=String.fromCharCode(b);return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
 async function approveBrowser(){const{pair,key}=await browserKey();const{data:challenge,error}=await supabaseClient.functions.invoke("schvalovani-prohlizecu",{body:{akce:"vyzva",verejny_klic:key}});if(error||!challenge?.vyzva||!challenge?.vyzva_id)throw new Error("Nepodařilo se ověřit schválený prohlížeč.");const sig=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},pair.privateKey,new TextEncoder().encode(challenge.vyzva));const{data:result,error:verifyError}=await supabaseClient.functions.invoke("schvalovani-prohlizecu",{body:{akce:"overit",verejny_klic:key,vyzva_id:challenge.vyzva_id,podpis:b64url(sig)}});if(verifyError||result?.overeno!==true)throw new Error("Prohlížeč není schválený.")}
 supabaseClient.auth.onAuthStateChange(event=>{if(event==="SIGNED_OUT")window.location.replace("login.html")});
-async function checkManagement(){try{const{data,error}=await supabaseClient.auth.getSession();if(error||!data.session){window.location.replace("login.html");return}const{data:user,error:userError}=await supabaseClient.auth.getUser();if(userError||!user?.user||user.user.id!==data.session.user.id){window.location.replace("login.html");return}await approveBrowser();const{data:profile,error:roleError}=await supabaseClient.from("uzivatele").select("role").eq("user_id",user.user.id).maybeSingle();if(roleError||profile?.role!=="vedeni"){window.location.replace("index.html");return}document.body.style.display="block"}catch(error){document.body.style.display="block";const message=document.getElementById("accessMessage");if(message){message.textContent="Přístup nelze ověřit: "+(error?.message||String(error));message.classList.remove("hidden")}}}
+async function checkManagement(){try{const{data,error}=await supabaseClient.auth.getSession();if(error||!data.session){window.location.replace("login.html");return}const{data:user,error:userError}=await supabaseClient.auth.getUser();if(userError||!user?.user||user.user.id!==data.session.user.id){window.location.replace("login.html");return}await approveBrowser();const{data:profile,error:roleError}=await supabaseClient.from("uzivatele").select("role").eq("user_id",user.user.id).maybeSingle();if(roleError||profile?.role!=="vedeni"){window.location.replace("index.html");return}document.body.style.display="block"}catch(error){console.warn("Přístup do skladu výrobků zamítnut:",error);window.location.replace("login.html")}}
 checkManagement();
 </script></body></html>
