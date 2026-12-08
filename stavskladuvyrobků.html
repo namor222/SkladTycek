@@ -124,8 +124,9 @@ function ks(v){return nf.format(Number(v)||0)+" ks"}
 function actionLabel(a){return({vyrobeno:"Zaevidováno vyrobení",interni:"Interní operace",odeslat:"Odesláno do kooperace",vratit:"Návrat z kooperace",kontrola:"Předáno na vstupní kontrolu",schvalit:"Kontrola – vyhovuje",neshoda:"Kontrola – zastaveno",expedovat:"Expedováno"})[a]||a||"Pohyb"}
 function timestamp(v){const d=new Date(v);return Number.isNaN(d.getTime())?esc(v):esc(d.toLocaleString("cs-CZ"))}
 function activeCoops(s){return state.kooperace.filter(k=>Number(k.sarze_id)===Number(s.id)&&Number(k.ks)>0)}
-function stoppedFor(s){return state.zastavene.filter(z=>Number(z.sarze_id)===Number(s.id)&&z.stav==="zastaveno")}
-function stoppedQty(s){return stoppedFor(s).reduce((n,z)=>n+(Number(z.pocet_kusu)||0),0)}
+function remainingStopped(z){return Math.max(0,(Number(z.pocet_kusu)||0)-(Number(z.opraveno_kusu)||0)-(Number(z.zlikvidovano_kusu)||0))}
+function stoppedFor(s){return state.zastavene.filter(z=>Number(z.sarze_id)===Number(s.id)&&remainingStopped(z)>0)}
+function stoppedQty(s){return stoppedFor(s).reduce((n,z)=>n+remainingStopped(z),0)}
 function containsState(s,filter){
  if(!filter)return true;
  const ops=activeCoops(s);
@@ -141,7 +142,7 @@ function draw(){
  document.getElementById("totalCoop").textContent=ks(allCoop);
  document.getElementById("totalInspection").textContent=ks(sum("ke_kontrole"));
  document.getElementById("totalReady").textContent=ks(sum("hotovo"));
- document.getElementById("totalReject").textContent=ks(sum("neshoda")+state.zastavene.filter(z=>z.stav==="zastaveno").reduce((n,z)=>n+(Number(z.pocet_kusu)||0),0));
+ document.getElementById("totalReject").textContent=ks(sum("neshoda")+state.zastavene.reduce((n,z)=>n+remainingStopped(z),0));
  document.getElementById("totalShipped").textContent=ks(sum("expedovano"));
  const filtered=state.sarze.filter(s=>(!product||String(s.vyrobek||"").toLocaleLowerCase("cs").includes(product))&&(!batch||(String(s.id||"").includes(batch)||String(s.zakazka||"").toLocaleLowerCase("cs").includes(batch)))&&containsState(s,filterState));
  const grouped=new Map();
@@ -158,7 +159,7 @@ function draw(){
    const opHtml=ops.length?'<div class="coop-list">'+ops.map(k=>'<div class="coop-item">'+esc(k.operace)+': <b>'+esc(ks(k.ks))+'</b></div>').join("")+'</div>':'<span class="muted">—</span>';
    const events=state.pohyby.filter(p=>Number(p.sarze_id)===Number(s.id)).sort((a,b)=>new Date(b.vytvoreno_at)-new Date(a.vytvoreno_at));
    const stops=stoppedFor(s).sort((a,b)=>new Date(b.vytvoreno_at)-new Date(a.vytvoreno_at));
-   const stopHtml=stops.length?'<h4 class="history-title">Zastavené kusy při příjmu</h4><table class="events"><thead><tr><th>DATUM</th><th>ZASTAVENÉ KUSY</th><th>POZNÁMKA</th><th>OSOBNÍ ČÍSLO</th></tr></thead><tbody>'+stops.map(z=>'<tr><td>'+timestamp(z.vytvoreno_at)+'</td><td class="qty bad">'+esc(ks(z.pocet_kusu))+'</td><td>'+esc(z.poznamka||"—")+'</td><td>'+esc(z.osobni_cislo||"—")+'</td></tr>').join("")+'</tbody></table>':"";
+   const stopHtml=stops.length?'<h4 class="history-title">Zastavené kusy při příjmu</h4><table class="events"><thead><tr><th>DATUM</th><th>ZBÝVÁ / PŮVODNĚ</th><th>POZNÁMKA</th><th>OSOBNÍ ČÍSLO</th></tr></thead><tbody>'+stops.map(z=>'<tr><td>'+timestamp(z.vytvoreno_at)+'</td><td class="qty bad">'+esc(ks(remainingStopped(z)))+' / '+esc(ks(z.pocet_kusu))+'</td><td>'+esc(z.poznamka||"—")+'</td><td>'+esc(z.osobni_cislo||"—")+'</td></tr>').join("")+'</tbody></table>':"";
    const hist=events.length?'<table class="events"><thead><tr><th>DATUM</th><th>POHYB</th><th>OPERACE</th><th>ODKUD → KAM</th><th>POČET</th><th>POZNÁMKA</th></tr></thead><tbody>'+events.map(p=>'<tr><td>'+timestamp(p.vytvoreno_at)+'</td><td>'+esc(actionLabel(p.akce))+'</td><td>'+esc(p.operace||"—")+'</td><td>'+esc((p.odkud||"—")+" → "+(p.kam||"—"))+'</td><td class="qty">'+esc(ks(p.ks))+'</td><td>'+esc(p.poznamka||"—")+'</td></tr>').join("")+'</tbody></table>':'<div class="muted">Zatím bez pohybů.</div>';
    const detailId="history-"+s.id;
    const rejectQty=(Number(s.neshoda)||0)+stops.reduce((n,z)=>n+(Number(z.pocet_kusu)||0),0);
