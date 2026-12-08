@@ -218,7 +218,7 @@
       }).join("");
       container.querySelectorAll(".action-form").forEach(form=>{
         const action=form.elements.akce, opField=form.querySelector(".op-field"), targetField=form.querySelector(".target-field"), opInput=form.elements.operace;
-        const sync=()=>{opField.classList.toggle("hidden",!["interni","odeslat","vratit"].includes(action.value));targetField.classList.toggle("hidden",action.value!=="vratit");opInput.required=["interni","odeslat","vratit"].includes(action.value);};
+        const sync=()=>{opField.classList.toggle("hidden",!["interni","odeslat","vratit"].includes(action.value));targetField.classList.toggle("hidden",action.value!=="vratit");opInput.required=["interni","odeslat","vratit"].includes(action.value);opInput.setAttribute("list",action.value==="vratit"?"opList-"+form.dataset.sarze:"operationSuggestions");};
         action.addEventListener("change",sync);sync();
         form.addEventListener("submit",async e=>{
           e.preventDefault();const button=form.querySelector('button[type="submit"]');button.disabled=true;
