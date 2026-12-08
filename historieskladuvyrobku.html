@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f3f6f9">
+<link rel="icon" type="image/x-icon" href="favicon.ico?v=20261208">
+<title>Historie skladu výrobků | KovoHladil</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--bg:#f3f6f9;--line:#d8e1e9;--text:#10233e;--muted:#687b90;--blue:#147fe5;--shadow:0 10px 24px rgba(18,43,69,.055)}
+*{box-sizing:border-box}
+body{display:none;margin:0;background:var(--bg);color:var(--text);font:14px/1.5 Arial,Helvetica,sans-serif}
+.page{max-width:1540px;margin:auto;padding:24px 26px 48px}
+.header{display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line);margin-bottom:20px;padding-bottom:15px}
+.brand{display:flex;align-items:center;gap:13px}.brand img{width:44px;height:44px;object-fit:contain}
+h1{font-size:clamp(25px,3vw,34px);line-height:1.15;margin:0;font-weight:800;letter-spacing:-.025em}
+.subtitle{margin:5px 0 0;color:var(--muted)}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:43px;padding:0 15px;border:1px solid var(--line);border-radius:10px;background:white;color:var(--text);text-decoration:none;font-weight:800;cursor:pointer}
+.btn:hover{background:#f7fafc;border-color:#b9c9d8}
+.toolbar{display:flex;align-items:end;gap:10px;flex-wrap:wrap;background:white;border:1px solid var(--line);border-radius:11px;padding:13px;margin-bottom:16px}
+.filter{display:flex;flex-direction:column;gap:4px;min-width:220px;flex:1}
+.filter label{color:#53677d;font-size:10px;font-weight:850}
+.filter input{height:39px;border:1px solid #ccd8e3;border-radius:8px;padding:0 10px;background:#fff;color:var(--text);font:inherit;outline:none}
+.filter input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(20,127,229,.1)}
+.count{margin-left:auto;color:var(--muted);font-size:12px;font-weight:750;padding-bottom:10px;white-space:nowrap}
+.panel{background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:980px}
+thead th{text-align:left;background:#eaf1f7;color:#52667c;font-size:10px;font-weight:850;padding:11px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+tbody td{padding:10px;border-bottom:1px solid #e8edf2;vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:hover{background:#f8fbfd}
+.product{font-weight:850}.batch{font-weight:750;color:#176dbd}.muted{color:var(--muted);font-size:12px}
+.qty{font-weight:850;white-space:nowrap}
+.empty,.message{background:white;border:1px solid var(--line);border-radius:11px;padding:18px;color:var(--muted)}
+.message.error{border-color:#e6b5b8;background:#fff0f0;color:#88272c;margin:12px 0}
+.message.hidden,.hidden{display:none!important}
+@media(max-width:650px){.page{padding:14px 10px 30px}.header{align-items:flex-start}.brand{gap:9px}.brand img{width:36px;height:36px}.subtitle{font-size:12px}.btn{min-height:39px;padding:0 10px;font-size:12px}.toolbar{gap:8px;padding:10px}.filter{min-width:100%}.count{width:100%;margin-left:0;padding:0}}
+</style>
+</head>
+<body>
+<main class="page">
+<header class="header"><div class="brand"><img src="logo.png" alt="KovoHladil"><div><h1>Historie skladu výrobků</h1><p class="subtitle">Přehled pohybů a operací výrobních dávek</p></div></div><nav class="actions"><a class="btn" href="Skladvýrobkůoperace.html">← Menu</a><button class="btn" id="refresh" type="button">↻ Obnovit</button></nav></header>
+<p id="accessMessage" class="message error hidden" role="alert"></p>
+<section class="toolbar" aria-label="Filtr historie">
+<div class="filter"><label for="search">HLEDAT V HISTORII</label><input id="search" type="search" placeholder="Výrobek, dávka, pohyb, operace…" autocomplete="off"></div>
+<span id="count" class="count"></span></section>
+<div id="loading" class="empty">Načítám historii skladu výrobků…</div>
+<section class="panel hidden" id="historyPanel"><div class="table-wrap"><table><thead><tr><th>DATUM</th><th>VÝROBEK</th><th>DÁVKA / ZAKÁZKA</th><th>POHYB</th><th>OPERACE</th><th>ODKUD → KAM</th><th>POČET</th><th>POZNÁMKA</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<div id="empty" class="empty hidden">Historie skladu výrobků zatím neobsahuje žádné pohyby.</div>
+</main>
+<script>
+const SUPABASE_URL="https://gmawlmsizglrnjmjegmx.supabase.co";
+const SUPABASE_KEY="sb_publishable_vR83XyBMZWGM5r7pf8GizA_AWRmgM9i";
+const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+function openBrowserDb(){return new Promise((resolve,reject)=>{const r=indexedDB.open("kovohladil-prohlizec",1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains("klice"))r.result.createObjectStore("klice")};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
+async function browserKey(){if(!window.isSecureContext||!crypto.subtle||!window.indexedDB)throw new Error("Prohlížeč nepodporuje bezpečné ověření.");const db=await openBrowserDb();try{const pair=await new Promise((resolve,reject)=>{const tx=db.transaction("klice","readonly"),r=tx.objectStore("klice").get("identita");r.onsuccess=()=>resolve(r.result||null);r.onerror=()=>reject(r.error)});if(!pair?.privateKey||!pair?.publicKey)throw new Error("V tomto prohlížeči není uložen schválený klíč.");const jwk=await crypto.subtle.exportKey("jwk",pair.publicKey);return{pair,key:{kty:"EC",crv:"P-256",x:jwk.x,y:jwk.y}}}finally{db.close()}}
+function b64url(buffer){let s="";for(const b of new Uint8Array(buffer))s+=String.fromCharCode(b);let v=btoa(s).replaceAll("+","-").replaceAll("/","_");while(v.endsWith("="))v=v.slice(0,-1);return v}
+async function approveBrowser(){const{pair,key}=await browserKey();const{data:challenge,error}=await supabaseClient.functions.invoke("schvalovani-prohlizecu",{body:{akce:"vyzva",verejny_klic:key}});if(error||!challenge?.vyzva||!challenge?.vyzva_id)throw new Error("Nepodařilo se ověřit schválený prohlížeč.");const sig=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},pair.privateKey,new TextEncoder().encode(challenge.vyzva));const{data:result,error:verifyError}=await supabaseClient.functions.invoke("schvalovani-prohlizecu",{body:{akce:"overit",verejny_klic:key,vyzva_id:challenge.vyzva_id,podpis:b64url(sig)}});if(verifyError||result?.overeno!==true)throw new Error("Prohlížeč není schválený.")}
+async function secureRead(){const{pair,key}=await browserKey();const{data:challenge,error:challengeError}=await supabaseClient.functions.invoke("schvalovani-prohlizecu",{body:{akce:"vyzva",verejny_klic:key}});if(challengeError||!challenge?.vyzva||!challenge?.vyzva_id)throw new Error("Nepodařilo se získat bezpečnostní výzvu.");const command={akce:"cteni",metoda:"POST",cesta:"/functions/v1/vyrobky-bezpecne",parametry:null};const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(command)));const fingerprint=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},pair.privateKey,new TextEncoder().encode(challenge.vyzva+":sklad-bezpecny:v2:"+fingerprint));const{data,error}=await supabaseClient.functions.invoke("vyrobky-bezpecne",{body:{...command,verejny_klic:key,vyzva_id:challenge.vyzva_id,podpis:b64url(signature)}});if(error){let message=data?.chyba;if(!message&&error.context){try{message=(await error.context.json())?.chyba}catch{}}throw new Error(message||"Zabezpečené načtení Supabase selhalo.")}if(data?.overeno!==true||!Array.isArray(data.data?.sarze)||!Array.isArray(data.data?.pohyby))throw new Error("Supabase nevrátil platnou historii skladu výrobků.");return data.data.pohyby}
+async function checkManagement(){try{const{data,error}=await supabaseClient.auth.getSession();if(error||!data.session){window.location.replace("login.html");return}const{data:user,error:userError}=await supabaseClient.auth.getUser();if(userError||!user?.user||user.user.id!==data.session.user.id){window.location.replace("login.html");return}await approveBrowser();const{data:profile,error:roleError}=await supabaseClient.from("uzivatele").select("role").eq("user_id",user.user.id).maybeSingle();if(roleError||profile?.role!=="vedeni"){window.location.replace("index.html");return}document.body.style.display="block";await loadHistory()}catch(error){document.body.style.display="block";const message=document.getElementById("accessMessage");message.textContent="Načtení historie se nezdařilo: "+(error?.message||String(error));message.classList.remove("hidden");document.getElementById("loading").classList.add("hidden")}}
+supabaseClient.auth.onAuthStateChange(event=>{if(event==="SIGNED_OUT")window.location.replace("login.html")});
+const actionNames={vyrobeno:"Zaevidováno vyrobení",interni:"Interní operace",odeslat:"Odesláno do kooperace",vratit:"Návrat z kooperace",kontrola:"Předáno na vstupní kontrolu",schvalit:"Kontrola – vyhovuje",neshoda:"Kontrola – neshoda",expedovat:"Expedováno"};
+const nf=new Intl.NumberFormat("cs-CZ");let events=[];
+function esc(v){return String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#039;")}
+function labelAction(v){return actionNames[v]||v||"Pohyb"}
+function timestamp(v){const d=new Date(v);return Number.isNaN(d.getTime())?esc(v):esc(d.toLocaleString("cs-CZ"))}
+function draw(){const q=document.getElementById("search").value.trim().toLocaleLowerCase("cs");const visible=events.filter(p=>!q||[p.vyrobek,p.sarze_id,p.zakazka,p.akce,labelAction(p.akce),p.operace,p.odkud,p.kam,p.poznamka].some(v=>String(v??"").toLocaleLowerCase("cs").includes(q)));document.getElementById("count").textContent=visible.length+" "+(visible.length===1?"pohyb":visible.length<5?"pohyby":"pohybů");document.getElementById("historyPanel").classList.toggle("hidden",visible.length===0);document.getElementById("empty").classList.toggle("hidden",visible.length!==0||events.length>0);document.getElementById("rows").innerHTML=visible.map(p=>'<tr><td>'+timestamp(p.vytvoreno_at)+'</td><td class="product">'+esc(p.vyrobek||"—")+'</td><td><span class="batch">#'+esc(p.sarze_id??"—")+'</span>'+(p.zakazka?'<div class="muted">'+esc(p.zakazka)+'</div>':"")+'</td><td>'+esc(labelAction(p.akce))+'</td><td>'+esc(p.operace||"—")+'</td><td>'+esc((p.odkud||"—")+" → "+(p.kam||"—"))+'</td><td class="qty">'+esc(nf.format(Number(p.ks)||0))+" ks"+'</td><td>'+esc(p.poznamka||"—")+'</td></tr>').join("")}
+async function loadHistory(){events=await secureRead();events.sort((a,b)=>new Date(b.vytvoreno_at||0)-new Date(a.vytvoreno_at||0));document.getElementById("loading").classList.add("hidden");draw()}
+document.getElementById("search").addEventListener("input",draw);
+document.getElementById("refresh").addEventListener("click",async e=>{const b=e.currentTarget;b.disabled=true;try{await loadHistory()}catch(error){const m=document.getElementById("accessMessage");m.textContent="Načtení historie se nezdařilo: "+(error?.message||String(error));m.classList.remove("hidden")}finally{b.disabled=false}});
+checkManagement();
+</script>
+</body>
+</html>
