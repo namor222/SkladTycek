@@ -1,27 +1,78 @@
 <!doctype html>
-<html lang="cs"><head>
+<html lang="cs">
+<head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f3f6f9"><link rel="icon" type="image/x-icon" href="favicon.ico?v=20261208">
 <title>Odmastění | KovoHladil</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-*{box-sizing:border-box}body{display:none;margin:0;min-height:100vh;background:#f3f6f9;color:#10233e;font:15px/1.5 Arial,Helvetica,sans-serif}
-.page{max-width:1180px;margin:auto;padding:26px 28px 54px}.header{display:flex;align-items:center;justify-content:space-between;gap:18px;border-bottom:1px solid #d8e1e9;padding-bottom:18px;margin-bottom:26px}
-.brand{display:flex;align-items:center;gap:15px}.brand img{width:48px;height:48px;object-fit:contain}h1{font-size:clamp(26px,3vw,36px);line-height:1.15;margin:0;font-weight:800;letter-spacing:-.03em}.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 17px;border:1px solid #d8e1e9;border-radius:11px;background:#fff;color:#10233e;text-decoration:none;font-weight:800}
-.panel{padding:24px;border:1px solid #d8e1e9;border-radius:15px;background:#fff;box-shadow:0 12px 30px rgba(18,43,69,.07);color:#687b90}
-.message{margin:0 0 16px;padding:14px;border:1px solid #e6b5b8;border-radius:10px;background:#fff0f0;color:#88272c}
-@media(max-width:600px){.page{padding:15px 12px 32px}.header{align-items:flex-start}.brand{gap:10px}.brand img{width:38px;height:38px}.btn{min-height:40px;padding:0 12px;font-size:13px}}
-</style></head>
-<body><main class="page">
+:root{--bg:#f3f6f9;--line:#d8e1e9;--text:#10233e;--muted:#687b90;--green:#16885a;--green-bg:#edf8f1;--red:#b72f36;--red-bg:#fff0f0;--blue:#147fe5;--shadow:0 10px 24px rgba(18,43,69,.055)}
+*{box-sizing:border-box}body{display:none;margin:0;min-height:100vh;background:var(--bg);color:var(--text);font:15px/1.5 Arial,Helvetica,sans-serif}
+.page{max-width:1180px;margin:auto;padding:26px 28px 54px}.header{display:flex;align-items:center;justify-content:space-between;gap:18px;border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:26px}
+.brand{display:flex;align-items:center;gap:15px}.brand img{width:48px;height:48px;object-fit:contain}
+h1{font-size:clamp(26px,3vw,36px);line-height:1.15;margin:0;font-weight:800;letter-spacing:-.03em}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 17px;border:1px solid var(--line);border-radius:11px;background:#fff;color:var(--text);text-decoration:none;font-weight:800;cursor:pointer}
+.btn:hover{background:#f7fafc;border-color:#b9c9d8}.btn:disabled{opacity:.55;cursor:not-allowed}
+.panel{padding:24px;border:1px solid var(--line);border-radius:15px;background:#fff;box-shadow:var(--shadow);margin-bottom:20px}
+.panel h2{margin:0 0 16px;font-size:21px}
+.form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.field{display:flex;flex-direction:column;gap:6px}.field label{font-size:13px;font-weight:800;color:#354b64}
+.field input{height:46px;border:1px solid #ccd8e3;border-radius:9px;padding:0 12px;color:var(--text);font:inherit;outline:none}
+.field input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(20,127,229,.1)}
+.route-info{grid-column:1/-1;padding:11px 13px;border:1px solid #dfe7ef;border-radius:9px;background:#f8fafc;color:#53677d;font-size:13px;min-height:0}
+.route-info:empty{display:none}.route-info.error{border-color:#e6b5b8;background:var(--red-bg);color:#88272c}.route-info strong{color:var(--text)}
+.form-actions{display:flex;justify-content:flex-end;margin-top:18px}.btn-primary{background:var(--green);border-color:var(--green);color:white}.btn-primary:hover{background:#117349;border-color:#117349}
+.message{margin:0 0 16px;padding:13px 15px;border:1px solid #cfe7d7;border-radius:10px;background:var(--green-bg);color:#17643e;font-weight:700}
+.message.error{border-color:#e6b5b8;background:var(--red-bg);color:#88272c}.message.hidden,.hidden{display:none!important}
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+table{width:100%;border-collapse:collapse;min-width:560px}
+thead th{text-align:left;background:#eaf1f7;color:#52667c;font-size:11px;font-weight:850;padding:11px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+tbody td{padding:12px;border-bottom:1px solid #e8edf2;vertical-align:top}tbody tr:last-child td{border-bottom:0}tbody tr:hover{background:#f8fbfd}
+.qty{font-weight:850;color:var(--green);white-space:nowrap}.empty{padding:16px;color:var(--muted);border:1px dashed var(--line);border-radius:10px}
+@media(max-width:720px){.page{padding:16px 12px 32px}.header{align-items:flex-start}.brand{gap:10px}.brand img{width:38px;height:38px}.btn{min-height:40px;padding:0 12px;font-size:13px}.panel{padding:17px 14px}.form-grid{grid-template-columns:1fr;gap:12px}.route-info{grid-column:auto}.form-actions .btn{width:100%}}
+</style>
+</head>
+<body>
+<main class="page">
 <header class="header"><div class="brand"><img src="logo.png?v=20261130" alt="KovoHladil"><h1>Odmastění</h1></div><a class="btn" href="Skladvýrobkůoperace.html">← Menu</a></header>
-<p id="accessMessage" class="message" hidden></p><section class="panel">Sekce odmastění je připravená.</section>
-</main><script>
-const SUPABASE_URL="https://gmawlmsizglrnjmjegmx.supabase.co",SUPABASE_KEY="sb_publishable_vR83XyBMZWGM5r7pf8GizA_AWRmgM9i";
+<p id="message" class="message hidden" role="status" aria-live="polite"></p>
+<section class="panel">
+<h2>Zapsat odmaštění</h2>
+<form id="degreaseForm">
+<div class="form-grid">
+<div class="field"><label for="drawing">Číslo výkresu</label><input id="drawing" name="drawing" type="text" maxlength="60" autocomplete="off" required></div>
+<div class="field"><label for="route">Průvodka</label><input id="route" name="route" type="text" maxlength="120" autocomplete="off" required></div>
+<div class="field"><label for="quantity">Počet kusů</label><input id="quantity" name="quantity" type="number" inputmode="numeric" min="1" max="100000000" step="1" required></div>
+<div id="routeInfo" class="route-info" aria-live="polite"></div>
+</div>
+<div class="form-actions"><button class="btn btn-primary" id="submitButton" type="submit" disabled>Zapsat odmaštění</button></div>
+</form>
+</section>
+<section class="panel">
+<h2>Odmastěné výrobky</h2>
+<div id="currentEmpty" class="empty">Načítám evidenci…</div>
+<div class="table-wrap hidden" id="currentPanel"><table><thead><tr><th>ČÍSLO VÝKRESU</th><th>PRŮVODKA</th><th>ODMAŠTĚNO</th></tr></thead><tbody id="currentRows"></tbody></table></div>
+</section>
+</main>
+<script>
+const SUPABASE_URL="https://gmawlmsizglrnjmjegmx.supabase.co",SUPABASE_KEY="sb_publishable_vR83XyBMZWGM5r7pf8GizA_AWRmgM9i",API_PATH="/functions/v1/odmasteni-bezpecne";
 const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 function openBrowserDb(){return new Promise((resolve,reject)=>{const r=indexedDB.open("kovohladil-prohlizec",1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains("klice"))r.result.createObjectStore("klice")};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
 async function browserKey(){if(!window.isSecureContext||!crypto.subtle||!window.indexedDB)throw new Error("Prohlížeč nepodporuje bezpečné ověření.");const db=await openBrowserDb();try{const pair=await new Promise((resolve,reject)=>{const tx=db.transaction("klice","readonly"),r=tx.objectStore("klice").get("identita");r.onsuccess=()=>resolve(r.result||null);r.onerror=()=>reject(r.error)});if(!pair?.privateKey||!pair?.publicKey)throw new Error("V tomto prohlížeči není uložen schválený klíč.");const jwk=await crypto.subtle.exportKey("jwk",pair.publicKey);return{pair,key:{kty:"EC",crv:"P-256",x:jwk.x,y:jwk.y}}}finally{db.close()}}
 function b64url(buffer){let s="";for(const b of new Uint8Array(buffer))s+=String.fromCharCode(b);return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
 async function approveBrowser(){const{pair,key}=await browserKey();const{data:challenge,error}=await supabaseClient.functions.invoke("schvalovani-prohlizecu",{body:{akce:"vyzva",verejny_klic:key}});if(error||!challenge?.vyzva||!challenge?.vyzva_id)throw new Error("Nepodařilo se ověřit schválený prohlížeč.");const sig=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},pair.privateKey,new TextEncoder().encode(challenge.vyzva));const{data:result,error:verifyError}=await supabaseClient.functions.invoke("schvalovani-prohlizecu",{body:{akce:"overit",verejny_klic:key,vyzva_id:challenge.vyzva_id,podpis:b64url(sig)}});if(verifyError||result?.overeno!==true)throw new Error("Prohlížeč není schválený.")}
+async function secureCall(akce,parametry){const{pair,key}=await browserKey();const{data:challenge,error:challengeError}=await supabaseClient.functions.invoke("schvalovani-prohlizecu",{body:{akce:"vyzva",verejny_klic:key}});if(challengeError||!challenge?.vyzva||!challenge?.vyzva_id)throw new Error("Nepodařilo se získat bezpečnostní výzvu.");const command={akce,metoda:"POST",cesta:API_PATH,parametry};const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(command)));const fingerprint=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},pair.privateKey,new TextEncoder().encode(challenge.vyzva+":odmasteni-bezpecne:v1:"+fingerprint));const{data,error}=await supabaseClient.functions.invoke("odmasteni-bezpecne",{body:{...command,verejny_klic:key,vyzva_id:challenge.vyzva_id,podpis:b64url(signature)}});if(error){let message=data?.chyba;if(!message&&error.context){try{message=(await error.context.json())?.chyba}catch{}}throw new Error(message||"Bezpečný požadavek selhal.")}if(data?.overeno!==true)throw new Error(data?.chyba||"Supabase požadavek nepotvrdil.");return data.data}
 supabaseClient.auth.onAuthStateChange(event=>{if(event==="SIGNED_OUT")window.location.replace("login.html")});
-async function start(){try{const{data,error}=await supabaseClient.auth.getSession();if(error||!data.session){window.location.replace("login.html");return}const{data:user,error:userError}=await supabaseClient.auth.getUser();if(userError||!user?.user||user.user.id!==data.session.user.id){window.location.replace("login.html");return}await approveBrowser();const{data:profile,error:roleError}=await supabaseClient.from("uzivatele").select("role").eq("user_id",user.user.id).maybeSingle();if(roleError||profile?.role!=="vedeni"){window.location.replace("index.html");return}document.body.style.display="block"}catch(error){console.warn("Přístup do odmastění zamítnut:",error);window.location.replace("login.html")}}
+const nf=new Intl.NumberFormat("cs-CZ"),operationNames={odstredeni:"Odstředění",odmasteni:"Odmastění",kooperace:"Kooperace",kontrola:"Kontrola",sklad:"Sklad hotových kusů",expedice:"Expedice"};
+let routeRows=[],currentRows=[];
+function esc(v){return String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#039;")}
+function showMessage(text,error=false){const m=document.getElementById("message");m.textContent=text;m.classList.toggle("error",error);m.classList.remove("hidden")}
+function drawCurrent(rows){const empty=document.getElementById("currentEmpty"),panel=document.getElementById("currentPanel");if(!rows.length){empty.textContent="Zatím nejsou evidované žádné odmaštěné výrobky.";empty.classList.remove("hidden");panel.classList.add("hidden");return}empty.classList.add("hidden");panel.classList.remove("hidden");document.getElementById("currentRows").innerHTML=rows.map(r=>'<tr><td><strong>'+esc(r.cislo_vykresu)+'</strong></td><td>'+esc(r.pruvodka)+'</td><td class="qty">'+esc(nf.format(Number(r.pocet_kusu)||0))+' ks</td></tr>').join("")}
+function updateRouteInfo(){const drawing=document.getElementById("drawing").value.trim().toUpperCase(),info=document.getElementById("routeInfo"),button=document.getElementById("submitButton");info.classList.remove("error");if(!drawing){info.textContent="";button.disabled=true;return}const steps=routeRows.filter(r=>String(r.cislo_vykresu||"").toUpperCase()===drawing).sort((a,b)=>Number(a.poradi)-Number(b.poradi));if(!steps.length){info.classList.add("error");info.textContent="Pro tento výkres není v Supabase nastavena technologická trasa.";button.disabled=true;return}const includesDegreasing=steps.some(r=>r.operace==="odmasteni");const route=steps.map(r=>{const name=r.nazev_kroku||operationNames[r.operace]||r.operace;return Number(r.poradi)+". "+name}).join(" → ");info.innerHTML="<strong>Trasa:</strong> "+esc(route);if(!includesDegreasing){info.classList.add("error");info.innerHTML+="<br>Odmaštění není v trase tohoto výkresu.";button.disabled=true;return}button.disabled=false}
+async function loadCurrent(){const data=await secureCall("cteni",null);if(!Array.isArray(data?.odmastene)||!Array.isArray(data?.trasy))throw new Error("Supabase nevrátil platnou evidenci odmaštění.");routeRows=data.trasy;currentRows=data.odmastene;drawCurrent(currentRows);updateRouteInfo()}
+async function start(){try{const{data,error}=await supabaseClient.auth.getSession();if(error||!data.session){window.location.replace("login.html");return}const{data:user,error:userError}=await supabaseClient.auth.getUser();if(userError||!user?.user||user.user.id!==data.session.user.id){window.location.replace("login.html");return}await approveBrowser();const{data:profile,error:roleError}=await supabaseClient.from("uzivatele").select("role").eq("user_id",user.user.id).maybeSingle();if(roleError||profile?.role!=="vedeni"){window.location.replace("index.html");return}document.body.style.display="block";await loadCurrent()}catch(error){document.body.style.display="block";showMessage("Přístup nebo načtení evidence se nezdařilo: "+(error?.message||String(error)),true);document.getElementById("currentEmpty").textContent="Evidenci se nepodařilo načíst."}}
+document.getElementById("drawing").addEventListener("input",updateRouteInfo);
+document.getElementById("degreaseForm").addEventListener("submit",async e=>{e.preventDefault();const button=document.getElementById("submitButton");button.disabled=true;const values={cislo_vykresu:document.getElementById("drawing").value.trim(),pruvodka:document.getElementById("route").value.trim(),pocet:Number(document.getElementById("quantity").value)};if(!values.cislo_vykresu||!values.pruvodka||!Number.isSafeInteger(values.pocet)||values.pocet<1){showMessage("Vyplňte číslo výkresu, průvodku a kladný celý počet kusů.",true);updateRouteInfo();return}try{const saved=await secureCall("zapsat",values);document.getElementById("degreaseForm").reset();showMessage("Odmastění zapsáno. Celkem pro výkres "+saved.cislo_vykresu+" a průvodku "+saved.pruvodka+": "+nf.format(Number(saved.celkem_kusu))+" ks.");await loadCurrent()}catch(error){showMessage("Zápis se nezdařil: "+(error?.message||String(error)),true)}finally{updateRouteInfo()}});
 start();
-</script></body></html>
+</script>
+</body>
+</html>
