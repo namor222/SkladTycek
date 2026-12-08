@@ -15,12 +15,12 @@ h1{font-size:clamp(25px,3vw,34px);line-height:1.15;margin:0;font-weight:800;lett
 .actions{display:flex;gap:8px;flex-wrap:wrap}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:43px;padding:0 15px;border:1px solid var(--line);border-radius:10px;background:white;color:var(--text);text-decoration:none;font-weight:800;cursor:pointer}
 .btn:hover{background:#f7fafc;border-color:#b9c9d8}
-.summary{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.summary{display:none!important}
 .metric{background:white;border:1px solid var(--line);border-radius:11px;padding:12px 14px;box-shadow:0 3px 10px rgba(18,43,69,.025)}
 .metric span{display:block;color:var(--muted);font-size:10px;font-weight:850;letter-spacing:.045em;text-transform:uppercase}
 .metric strong{display:block;font-size:21px;margin-top:3px;white-space:nowrap}
 .metric.ready strong{color:var(--green)}.metric.coop strong{color:var(--orange)}.metric.bad strong{color:var(--red)}
-.toolbar{display:flex;align-items:end;gap:10px;flex-wrap:wrap;background:white;border:1px solid var(--line);border-radius:11px;padding:13px;margin-bottom:16px}
+.toolbar{display:none!important}
 .filter{display:flex;flex-direction:column;gap:4px;min-width:170px;flex:1}
 .filter label{color:#53677d;font-size:10px;font-weight:850}
 .filter input,.filter select{height:39px;border:1px solid #ccd8e3;border-radius:8px;padding:0 10px;background:#fff;color:var(--text);font:inherit;outline:none}
@@ -55,7 +55,7 @@ tbody tr.data-row:hover{background:#f8fbfd}
 </head>
 <body>
 <main class="page">
-<header class="header"><div class="brand"><img src="logo.png" alt="KovoHladil"><div><h1>Stav skladu výrobků</h1><p class="subtitle">Přehled dávek, rozpracovaných kusů a hotových výrobků</p></div></div><nav class="actions"><a class="btn" href="Skladvýrobkůoperace.html">← Menu</a><button class="btn" id="refresh" type="button">↻ Obnovit</button></nav></header>
+<header class="header"><div class="brand"><div><h1>Stav skladu výrobků</h1><p class="subtitle">Přehled dávek, rozpracovaných kusů a hotových výrobků</p></div></div><nav class="actions"><a class="btn" href="Skladvýrobkůoperace.html">← Menu</a></nav></header>
 <p id="accessMessage" class="message error hidden" role="alert"></p>
 <section class="summary" aria-label="Souhrn stavu skladu">
 <div class="metric"><span>U firmy – rozpracované</span><strong id="totalFirm">—</strong></div>
@@ -176,6 +176,6 @@ async function loadStatus(){
 document.getElementById("filterProduct").addEventListener("input",draw);
 document.getElementById("filterBatch").addEventListener("input",draw);
 document.getElementById("filterState").addEventListener("change",draw);
-document.getElementById("refresh").addEventListener("click",async e=>{const b=e.currentTarget;b.disabled=true;try{await loadStatus()}catch(err){const m=document.getElementById("accessMessage");m.textContent="Načtení stavu skladu se nezdařilo: "+(err?.message||String(err));m.classList.remove("hidden")}finally{b.disabled=false}});
+
 checkManagement();
 </script></body></html>
