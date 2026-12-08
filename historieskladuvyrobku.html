@@ -1,94 +1,79 @@
 <!doctype html>
 <html lang="cs">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f3f6f9">
-<link rel="icon" type="image/x-icon" href="favicon.ico?v=20261208">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f3f6f9"><link rel="icon" type="image/x-icon" href="favicon.ico?v=20261208">
 <title>Historie skladu výrobků | KovoHladil</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-:root{--bg:#f3f6f9;--line:#d8e1e9;--text:#10233e;--muted:#687b90;--blue:#147fe5;--shadow:0 10px 24px rgba(18,43,69,.055)}
+:root{--bg:#f4f7fb;--card:#fff;--line:#dfe7f0;--text:#071a38;--muted:#6f8097;--blue:#1688f5;--green:#08aa43;--dark-green:#006b3c;--red:#ef3737;--orange:#f28a00}
 *{box-sizing:border-box}
-body{display:none;margin:0;background:var(--bg);color:var(--text);font:14px/1.5 Arial,Helvetica,sans-serif}
-.page{max-width:1540px;margin:auto;padding:24px 26px 48px}
-.header{display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line);margin-bottom:20px;padding-bottom:15px}
-.brand{display:flex;align-items:center;gap:13px}.brand img{width:44px;height:44px;object-fit:contain}
-h1{font-size:clamp(25px,3vw,34px);line-height:1.15;margin:0;font-weight:800;letter-spacing:-.025em}
-.subtitle{margin:5px 0 0;color:var(--muted)}
-.actions{display:flex;gap:8px;flex-wrap:wrap}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:43px;padding:0 15px;border:1px solid var(--line);border-radius:10px;background:white;color:var(--text);text-decoration:none;font-weight:800;cursor:pointer}
-.btn:hover{background:#f7fafc;border-color:#b9c9d8}
-.toolbar{display:flex;align-items:end;gap:10px;flex-wrap:wrap;background:white;border:1px solid var(--line);border-radius:11px;padding:13px;margin-bottom:16px}
-.filter{display:flex;flex-direction:column;gap:4px;min-width:220px;flex:1}
-.filter label{color:#53677d;font-size:10px;font-weight:850}
-.filter input{height:39px;border:1px solid #ccd8e3;border-radius:8px;padding:0 10px;background:#fff;color:var(--text);font:inherit;outline:none}
-.filter input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(20,127,229,.1)}
-.count{margin-left:auto;color:var(--muted);font-size:12px;font-weight:750;padding-bottom:10px;white-space:nowrap}
-.panel{background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
-.panel-title{padding:12px 14px;background:#eaf1f7;border-bottom:1px solid var(--line)}.panel-title h2{margin:0;font-size:16px}
-.table-wrap{overflow-x:auto}
-table{width:100%;border-collapse:collapse;min-width:980px}
-thead th{text-align:left;background:#eaf1f7;color:#52667c;font-size:10px;font-weight:850;padding:11px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
-tbody td{padding:10px;border-bottom:1px solid #e8edf2;vertical-align:top}
-tbody tr:last-child td{border-bottom:0}
-tbody tr:hover{background:#f8fbfd}
-.product{font-weight:850}.batch{font-weight:750;color:#176dbd}.muted{color:var(--muted);font-size:12px}
-.qty{font-weight:850;white-space:nowrap}
-.empty,.message{background:white;border:1px solid var(--line);border-radius:11px;padding:18px;color:var(--muted)}
-.message.error{border-color:#e6b5b8;background:#fff0f0;color:#88272c;margin:12px 0}
-.message.hidden,.hidden{display:none!important}
-@media(max-width:650px){.page{padding:14px 10px 30px}.header{align-items:flex-start}.brand{gap:9px}.brand img{width:36px;height:36px}.subtitle{font-size:12px}.btn{min-height:39px;padding:0 10px;font-size:12px}.toolbar{gap:8px;padding:10px}.filter{min-width:100%}.count{width:100%;margin-left:0;padding:0}}
+body{font-family:Arial,Helvetica,sans-serif;background:var(--bg);margin:0;padding:24px 28px 38px;color:var(--text);display:none}
+.hlavicka,.filtry,.obsah{width:min(1450px,100%);margin-left:auto;margin-right:auto}
+.hlavicka{min-height:74px;display:flex;align-items:center;justify-content:space-between;gap:20px;border-bottom:1px solid var(--line);margin-bottom:18px}
+.hlavicka h1{margin:0;font-size:36px;line-height:1;font-weight:800;letter-spacing:-.6px}
+.tlacitka-hlavicky{display:flex;align-items:center;gap:8px}
+.zpet{display:inline-flex;align-items:center;justify-content:center;min-width:118px;height:48px;padding:0 20px;border:1px solid #d6e0eb;border-radius:10px;background:#fff;color:var(--text);text-decoration:none;font-size:15px;font-weight:800;box-shadow:0 3px 12px rgba(20,45,75,.05);cursor:pointer}
+.zpet:hover{background:#f8fafc;border-color:#c3d0df}
+.filtry{display:grid;grid-template-columns:1fr auto;gap:12px;margin-bottom:18px}
+.filtry input{width:100%;height:48px;padding:0 15px;border:1px solid #d6e0eb;border-radius:9px;background:#fff;color:var(--text);font-size:14px;font-weight:600;outline:none}
+.filtry input::placeholder{color:#8796aa}.filtry input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(22,136,245,.08)}
+.count{align-self:center;color:var(--muted);font-size:12px;font-weight:800;white-space:nowrap}
+.tabulka-hlavicka{display:grid;grid-template-columns:150px 190px minmax(200px,1fr) 175px 105px 80px;align-items:center;column-gap:16px;padding:11px 18px 11px 23px;background:#edf2f7;color:#667991;border:1px solid var(--line);border-bottom:0;border-radius:10px 10px 0 0;font-size:11px;font-weight:800}
+#seznam{background:#fff;border:1px solid var(--line);border-top:0;border-radius:0 0 10px 10px;overflow:hidden;box-shadow:0 4px 14px rgba(20,45,75,.04)}
+.zaznam{display:grid;grid-template-columns:150px 190px minmax(200px,1fr) 175px 105px 80px;align-items:center;min-height:58px;padding:6px 18px 6px 23px;margin:0;background:#fff;border:0;border-left:5px solid #8a9aab;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;text-align:left;column-gap:16px}
+.zaznam:last-child{border-bottom:0}
+.zaznam.pridano{border-left-color:var(--green)}.zaznam.odebrano{border-left-color:var(--red)}.zaznam.odstredeno{border-left-color:var(--dark-green)}
+.datum,.akce,.detail,.pruvodka,.osobni{margin:0;font-size:13px;line-height:1.25}
+.datum{color:#53667f;font-weight:700}.akce{font-weight:900}.akce.pridano{color:var(--green)}.akce.odebrano{color:var(--red)}.akce.odstredeno{color:var(--dark-green)}
+.vyrobek{color:var(--text);font-weight:800}.detail{display:block;color:var(--muted);font-size:11px;margin-top:3px}
+.pruvodka{color:var(--orange);font-weight:900}.pocet{font-weight:900;white-space:nowrap}.pocet.pridano{color:var(--green)}.pocet.odebrano{color:var(--red)}.pocet.odstredeno{color:var(--dark-green)}
+.osobni{color:#334760;font-weight:700}.neutral{color:#586b82;font-weight:850}
+#seznam>p{margin:0;padding:20px;background:#fff;color:var(--muted)}
+.zprava{width:min(1450px,100%);margin:0 auto 14px;padding:13px 15px;border:1px solid #e6b5b8;border-radius:9px;background:#fff0f0;color:#88272c;font-weight:700}
+.zprava[hidden]{display:none}
+@media(max-width:900px){
+ body{padding:12px 10px 28px}.hlavicka{min-height:58px;margin-bottom:12px}.hlavicka h1{font-size:24px}
+ .zpet{min-width:82px;height:40px;padding:0 12px;font-size:13px}.filtry{grid-template-columns:1fr;gap:8px;margin-bottom:12px}.filtry input{height:44px}
+ #seznam{background:transparent;border:0;box-shadow:none;overflow:visible}.tabulka-hlavicka{display:none}
+ .zaznam{grid-template-columns:1fr auto;gap:7px 12px;min-height:0;padding:14px;margin-bottom:8px;border:1px solid var(--line);border-left-width:5px;border-radius:9px;box-shadow:0 3px 10px rgba(20,45,75,.04)}
+ .datum{grid-column:1;grid-row:1}.akce{grid-column:2;grid-row:1;text-align:right}.vyrobek{grid-column:1/-1;grid-row:2}.pruvodka{grid-column:1;grid-row:3}.pocet{grid-column:2;grid-row:3;text-align:right}.osobni{grid-column:1/-1;grid-row:4}.operation-detail{display:block}
+}
 </style>
 </head>
 <body>
-<main class="page">
-<header class="header"><div class="brand"><img src="logo.png" alt="KovoHladil"><div><h1>Historie skladu výrobků</h1><p class="subtitle">Přehled pohybů a operací výrobních dávek</p></div></div><nav class="actions"><a class="btn" href="Skladvýrobkůoperace.html">← Menu</a><button class="btn" id="refresh" type="button">↻ Obnovit</button></nav></header>
-<p id="accessMessage" class="message error hidden" role="alert"></p>
-<section class="toolbar" aria-label="Filtr historie">
-<div class="filter"><label for="search">HLEDAT V HISTORII</label><input id="search" type="search" placeholder="Výrobek, dávka, pohyb, operace…" autocomplete="off"></div>
-<span id="count" class="count"></span></section>
-<div id="loading" class="empty">Načítám historii skladu výrobků…</div>
-<section class="panel hidden" id="historyPanel"><div class="panel-title"><h2>Pohyby skladu výrobků</h2></div><div class="table-wrap"><table><thead><tr><th>DATUM</th><th>VÝROBEK</th><th>DÁVKA / ZAKÁZKA</th><th>POHYB</th><th>OPERACE</th><th>ODKUD → KAM</th><th>POČET</th><th>POZNÁMKA</th></tr></thead><tbody id="rows"></tbody></table></div></section>
-<section class="panel hidden" id="centrifugePanel"><div class="panel-title"><h2>Odstředění</h2></div><div class="table-wrap"><table><thead><tr><th>ČAS ODSTŘEDĚNÍ</th><th>ČÍSLO VÝKRESU</th><th>PRŮVODKA</th><th>POČET KUSŮ</th><th>OSOBNÍ ČÍSLO</th></tr></thead><tbody id="centrifugeRows"></tbody></table></div></section>
-<div id="empty" class="empty hidden">Historie skladu výrobků zatím neobsahuje žádné pohyby.</div>
-</main>
+<header class="hlavicka">
+<h1>Historie skladu výrobků</h1>
+<div class="tlacitka-hlavicky"><button class="zpet" id="refresh" type="button">↻ OBNOVIT</button><a class="zpet" href="Skladvýrobkůoperace.html">← ZPĚT</a></div>
+</header>
+<p id="error" class="zprava" hidden></p>
+<div class="filtry"><input id="search" type="search" placeholder="Hledat výkres, průvodku, operaci nebo osobní číslo…" autocomplete="off"><span id="count" class="count"></span></div>
+<div class="obsah">
+<div class="tabulka-hlavicka"><div>DATUM</div><div>OPERACE</div><div>VÝROBEK</div><div>PRŮVODKA</div><div>POČET</div><div>OS. Č.</div></div>
+<div id="seznam"><p>Načítám historii…</p></div>
+</div>
 <script>
-const SUPABASE_URL="https://gmawlmsizglrnjmjegmx.supabase.co";
-const SUPABASE_KEY="sb_publishable_vR83XyBMZWGM5r7pf8GizA_AWRmgM9i";
+const SUPABASE_URL="https://gmawlmsizglrnjmjegmx.supabase.co",SUPABASE_KEY="sb_publishable_vR83XyBMZWGM5r7pf8GizA_AWRmgM9i";
 const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 function openBrowserDb(){return new Promise((resolve,reject)=>{const r=indexedDB.open("kovohladil-prohlizec",1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains("klice"))r.result.createObjectStore("klice")};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
 async function browserKey(){if(!window.isSecureContext||!crypto.subtle||!window.indexedDB)throw new Error("Prohlížeč nepodporuje bezpečné ověření.");const db=await openBrowserDb();try{const pair=await new Promise((resolve,reject)=>{const tx=db.transaction("klice","readonly"),r=tx.objectStore("klice").get("identita");r.onsuccess=()=>resolve(r.result||null);r.onerror=()=>reject(r.error)});if(!pair?.privateKey||!pair?.publicKey)throw new Error("V tomto prohlížeči není uložen schválený klíč.");const jwk=await crypto.subtle.exportKey("jwk",pair.publicKey);return{pair,key:{kty:"EC",crv:"P-256",x:jwk.x,y:jwk.y}}}finally{db.close()}}
 function b64url(buffer){let s="";for(const b of new Uint8Array(buffer))s+=String.fromCharCode(b);let v=btoa(s).replaceAll("+","-").replaceAll("/","_");while(v.endsWith("="))v=v.slice(0,-1);return v}
 async function approveBrowser(){const{pair,key}=await browserKey();const{data:challenge,error}=await supabaseClient.functions.invoke("schvalovani-prohlizecu",{body:{akce:"vyzva",verejny_klic:key}});if(error||!challenge?.vyzva||!challenge?.vyzva_id)throw new Error("Nepodařilo se ověřit schválený prohlížeč.");const sig=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},pair.privateKey,new TextEncoder().encode(challenge.vyzva));const{data:result,error:verifyError}=await supabaseClient.functions.invoke("schvalovani-prohlizecu",{body:{akce:"overit",verejny_klic:key,vyzva_id:challenge.vyzva_id,podpis:b64url(sig)}});if(verifyError||result?.overeno!==true)throw new Error("Prohlížeč není schválený.")}
-async function secureRead(){const{pair,key}=await browserKey();const{data:challenge,error:challengeError}=await supabaseClient.functions.invoke("schvalovani-prohlizecu",{body:{akce:"vyzva",verejny_klic:key}});if(challengeError||!challenge?.vyzva||!challenge?.vyzva_id)throw new Error("Nepodařilo se získat bezpečnostní výzvu.");const command={akce:"cteni",metoda:"POST",cesta:"/functions/v1/vyrobky-bezpecne",parametry:null};const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(command)));const fingerprint=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},pair.privateKey,new TextEncoder().encode(challenge.vyzva+":sklad-bezpecny:v2:"+fingerprint));const{data,error}=await supabaseClient.functions.invoke("vyrobky-bezpecne",{body:{...command,verejny_klic:key,vyzva_id:challenge.vyzva_id,podpis:b64url(signature)}});if(error){let message=data?.chyba;if(!message&&error.context){try{message=(await error.context.json())?.chyba}catch{}}throw new Error(message||"Zabezpečené načtení Supabase selhalo.")}if(data?.overeno!==true||!Array.isArray(data.data?.sarze)||!Array.isArray(data.data?.pohyby))throw new Error("Supabase nevrátil platnou historii skladu výrobků.");return data.data}
-async function secureReadCentrifuging(){const{pair,key}=await browserKey();const{data:challenge,error:challengeError}=await supabaseClient.functions.invoke("schvalovani-prohlizecu",{body:{akce:"vyzva",verejny_klic:key}});if(challengeError||!challenge?.vyzva||!challenge?.vyzva_id)throw new Error("Nepodařilo se získat bezpečnostní výzvu pro odstředění.");const command={akce:"cteni",metoda:"POST",cesta:"/functions/v1/odstredeni-bezpecne",parametry:null};const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(command)));const fingerprint=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},pair.privateKey,new TextEncoder().encode(challenge.vyzva+":odstredeni-bezpecne:v1:"+fingerprint));const{data,error}=await supabaseClient.functions.invoke("odstredeni-bezpecne",{body:{...command,verejny_klic:key,vyzva_id:challenge.vyzva_id,podpis:b64url(signature)}});if(error){let message=data?.chyba;if(!message&&error.context){try{message=(await error.context.json())?.chyba}catch{}}throw new Error(message||"Bezpečné načtení odstředění selhalo.")}if(data?.overeno!==true||!Array.isArray(data.data?.historie))throw new Error("Supabase nevrátil platnou historii odstředění.");return data.data.historie}
-async function checkManagement(){try{const{data,error}=await supabaseClient.auth.getSession();if(error||!data.session){window.location.replace("login.html");return}const{data:user,error:userError}=await supabaseClient.auth.getUser();if(userError||!user?.user||user.user.id!==data.session.user.id){window.location.replace("login.html");return}await approveBrowser();const{data:profile,error:roleError}=await supabaseClient.from("uzivatele").select("role").eq("user_id",user.user.id).maybeSingle();if(roleError||profile?.role!=="vedeni"){window.location.replace("index.html");return}document.body.style.display="block";await loadHistory()}catch(error){document.body.style.display="block";const message=document.getElementById("accessMessage");message.textContent="Načtení historie se nezdařilo: "+(error?.message||String(error));message.classList.remove("hidden");document.getElementById("loading").classList.add("hidden")}}
+async function secureRead(){const{pair,key}=await browserKey();const{data:challenge,error:challengeError}=await supabaseClient.functions.invoke("schvalovani-prohlizecu",{body:{akce:"vyzva",verejny_klic:key}});if(challengeError||!challenge?.vyzva||!challenge?.vyzva_id)throw new Error("Nepodařilo se získat bezpečnostní výzvu.");const command={akce:"cteni",metoda:"POST",cesta:"/functions/v1/odstredeni-bezpecne",parametry:null};const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(command)));const fingerprint=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},pair.privateKey,new TextEncoder().encode(challenge.vyzva+":odstredeni-bezpecne:v1:"+fingerprint));const{data,error}=await supabaseClient.functions.invoke("odstredeni-bezpecne",{body:{...command,verejny_klic:key,vyzva_id:challenge.vyzva_id,podpis:b64url(signature)}});if(error){let message=data?.chyba;if(!message&&error.context){try{message=(await error.context.json())?.chyba}catch{}}throw new Error(message||"Zabezpečené načtení historie selhalo.")}if(data?.overeno!==true||!Array.isArray(data.data?.sarze)||!Array.isArray(data.data?.pohyby)||!Array.isArray(data.data?.historie)||!Array.isArray(data.data?.uzivatele))throw new Error("Supabase nevrátil platnou historii skladu výrobků.");return data.data}
+async function start(){try{const{data,error}=await supabaseClient.auth.getSession();if(error||!data.session){window.location.replace("login.html");return}const{data:user,error:userError}=await supabaseClient.auth.getUser();if(userError||!user?.user||user.user.id!==data.session.user.id){window.location.replace("login.html");return}await approveBrowser();const{data:profile,error:roleError}=await supabaseClient.from("uzivatele").select("role").eq("user_id",user.user.id).maybeSingle();if(roleError||profile?.role!=="vedeni"){window.location.replace("index.html");return}document.body.style.display="block";await loadHistory()}catch(error){document.body.style.display="block";showError("Načtení historie se nezdařilo: "+(error?.message||String(error)))}}
 supabaseClient.auth.onAuthStateChange(event=>{if(event==="SIGNED_OUT")window.location.replace("login.html")});
-const actionNames={vyrobeno:"Zaevidováno vyrobení",interni:"Interní operace",odeslat:"Odesláno do kooperace",vratit:"Návrat z kooperace",kontrola:"Předáno na vstupní kontrolu",schvalit:"Kontrola – vyhovuje",neshoda:"Kontrola – neshoda",expedovat:"Expedováno"};
-const nf=new Intl.NumberFormat("cs-CZ");let events=[],centrifugeEvents=[];
+const actionNames={vyrobeno:"VYROBENO",interni:"INTERNÍ OPERACE",odeslat:"ODESLÁNO",vratit:"VRÁCENO",kontrola:"PŘEDÁNO NA KONTROLU",schvalit:"KONTROLA – VYHOVUJE",neshoda:"KONTROLA – NESHODA",expedovat:"EXPEDOVÁNO"};
+const nf=new Intl.NumberFormat("cs-CZ");let records=[];
 function esc(v){return String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#039;")}
-function labelAction(v){return actionNames[v]||v||"Pohyb"}
-function timestamp(v){const d=new Date(v);return Number.isNaN(d.getTime())?esc(v):esc(d.toLocaleString("cs-CZ"))}
-function draw(){
- const q=document.getElementById("search").value.trim().toLocaleLowerCase("cs");
- const matches=(p,values)=>!q||values.some(v=>String(v??"").toLocaleLowerCase("cs").includes(q));
- const visible=events.filter(p=>matches(p,[p.vyrobek,p.sarze_id,p.zakazka,p.akce,labelAction(p.akce),p.operace,p.odkud,p.kam,p.poznamka]));
- const centrifuged=centrifugeEvents.filter(p=>matches(p,[p.cislo_vykresu,p.pruvodka,p.pocet_kusu,p.osobni_cislo]));
- const total=visible.length+centrifuged.length;
- document.getElementById("count").textContent=total+" "+(total===1?"záznam":total<5?"záznamy":"záznamů");
- document.getElementById("historyPanel").classList.toggle("hidden",visible.length===0);
- document.getElementById("centrifugePanel").classList.toggle("hidden",centrifuged.length===0);
- const empty=document.getElementById("empty");
- empty.textContent=(events.length+centrifugeEvents.length)===0?"Historie skladu výrobků zatím neobsahuje žádné pohyby.":"Pro zadaný filtr nebyly nalezeny žádné záznamy.";
- empty.classList.toggle("hidden",total!==0);
- document.getElementById("rows").innerHTML=visible.map(p=>'<tr><td>'+timestamp(p.vytvoreno_at)+'</td><td class="product">'+esc(p.vyrobek||"—")+'</td><td><span class="batch">#'+esc(p.sarze_id??"—")+'</span>'+(p.zakazka?'<div class="muted">'+esc(p.zakazka)+'</div>':"")+'</td><td>'+esc(labelAction(p.akce))+'</td><td>'+esc(p.operace||"—")+'</td><td>'+esc((p.odkud||"—")+" → "+(p.kam||"—"))+'</td><td class="qty">'+esc(nf.format(Number(p.ks)||0))+" ks"+'</td><td>'+esc(p.poznamka||"—")+'</td></tr>').join("");
- document.getElementById("centrifugeRows").innerHTML=centrifuged.map(p=>'<tr><td>'+timestamp(p.vytvoreno_at)+'</td><td class="product">'+esc(p.cislo_vykresu)+'</td><td><span class="batch">'+esc(p.pruvodka)+'</span></td><td class="qty">'+esc(nf.format(Number(p.pocet_kusu)||0))+" ks"+'</td><td>'+esc(p.osobni_cislo)+'</td></tr>').join("");
-}
-async function loadHistory(){const[data,centrifuging]=await Promise.all([secureRead(),secureReadCentrifuging()]);const byId=new Map(data.sarze.map(s=>[String(s.id),s]));events=data.pohyby.map(p=>{const batch=byId.get(String(p.sarze_id))||{};return{...p,vyrobek:p.vyrobek||batch.vyrobek,zakazka:p.zakazka||batch.zakazka}});centrifugeEvents=centrifuging;events.sort((a,b)=>new Date(b.vytvoreno_at||0)-new Date(a.vytvoreno_at||0));centrifugeEvents.sort((a,b)=>new Date(b.vytvoreno_at||0)-new Date(a.vytvoreno_at||0));document.getElementById("loading").classList.add("hidden");draw()}
+function showError(message){const e=document.getElementById("error");e.textContent=message;e.hidden=false}
+function formatDate(v){const d=new Date(v);return Number.isNaN(d.getTime())?esc(v):esc(d.toLocaleString("cs-CZ"))}
+function actionStyle(p){if(p.kind==="centrifuge")return"odstredeno";if(["vyrobeno","vratit","schvalit"].includes(p.akce))return"pridano";if(["odeslat","expedovat","neshoda"].includes(p.akce))return"odebrano";return"neutral"}
+function signedQuantity(p){const n=Number(p.quantity)||0;if(["odeslat","expedovat","neshoda"].includes(p.akce))return"-"+nf.format(n)+" ks";if(["vyrobeno","vratit","schvalit"].includes(p.akce)||p.kind==="centrifuge")return"+"+nf.format(n)+" ks";return nf.format(n)+" ks"}
+function draw(){const q=document.getElementById("search").value.trim().toLocaleLowerCase("cs");const visible=records.filter(p=>!q||[p.date,p.action,p.product,p.route,p.quantity,p.employee,p.detail].some(v=>String(v??"").toLocaleLowerCase("cs").includes(q)));document.getElementById("count").textContent=visible.length+" "+(visible.length===1?"záznam":visible.length<5?"záznamy":"záznamů");const list=document.getElementById("seznam");if(!visible.length){list.innerHTML="<p>"+(records.length?"Pro zadaný filtr nebyly nalezeny žádné záznamy.":"Historie skladu výrobků zatím neobsahuje žádné pohyby.")+"</p>";return}list.innerHTML=visible.map(p=>{const style=actionStyle(p);return'<div class="zaznam '+style+'"><div class="datum">'+formatDate(p.date)+'</div><div class="akce '+style+'">'+esc(p.action)+(p.detail?'<span class="detail operation-detail">'+esc(p.detail)+'</span>':"")+'</div><div class="vyrobek">'+esc(p.product||"—")+'</div><div class="pruvodka">'+esc(p.route||"—")+'</div><div class="pocet '+style+'">'+signedQuantity(p)+'</div><div class="osobni">'+esc(p.employee||"—")+'</div></div>'}).join("")}
+async function loadHistory(){const data=await secureRead();const batches=new Map(data.sarze.map(x=>[String(x.id),x]));const employees=new Map(data.uzivatele.map(x=>[String(x.user_id),x.osobni_cislo]));const movements=data.pohyby.map(p=>{const batch=batches.get(String(p.sarze_id))||{};return{kind:"movement",date:p.vytvoreno_at,akce:p.akce,action:actionNames[p.akce]||p.akce||"POHYB",product:batch.vyrobek,route:batch.zakazka,quantity:p.ks,employee:employees.get(String(p.provedl)),detail:p.operace||((p.odkud||p.kam)?((p.odkud||"—")+" → "+(p.kam||"—")):"")}});const centrifuging=data.historie.map(p=>({kind:"centrifuge",date:p.vytvoreno_at,akce:"odstredeni",action:"ODSTŘEDĚNÍ",product:p.cislo_vykresu,route:p.pruvodka,quantity:p.pocet_kusu,employee:p.osobni_cislo,detail:""}));records=movements.concat(centrifuging).sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));draw()}
 document.getElementById("search").addEventListener("input",draw);
-document.getElementById("refresh").addEventListener("click",async e=>{const b=e.currentTarget;b.disabled=true;try{await loadHistory()}catch(error){const m=document.getElementById("accessMessage");m.textContent="Načtení historie se nezdařilo: "+(error?.message||String(error));m.classList.remove("hidden")}finally{b.disabled=false}});
-checkManagement();
+document.getElementById("refresh").addEventListener("click",async e=>{const b=e.currentTarget;b.disabled=true;document.getElementById("error").hidden=true;try{await loadHistory()}catch(error){showError("Načtení historie se nezdařilo: "+(error?.message||String(error)))}finally{b.disabled=false}});
+start();
 </script>
 </body>
 </html>
