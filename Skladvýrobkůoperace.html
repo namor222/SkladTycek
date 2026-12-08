@@ -4,36 +4,67 @@
 <meta name="theme-color" content="#f3f6f9"><link rel="icon" type="image/x-icon" href="favicon.ico?v=20261208">
 <title>Sklad výrobků | KovoHladil</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-:root{--bg:#f3f6f9;--line:#d8e1e9;--text:#10233e;--muted:#687b90;--blue:#147fe5;--shadow:0 12px 30px rgba(18,43,69,.07)}
-*{box-sizing:border-box}body{display:none;margin:0;background:var(--bg);color:var(--text);font:15px/1.5 Arial,Helvetica,sans-serif}
-.page{max-width:1180px;margin:auto;padding:28px 28px 56px}
-.top{display:flex;align-items:center;justify-content:space-between;gap:18px;border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:28px}
-.brand{display:flex;align-items:center;gap:15px}.brand img{width:48px;height:48px;object-fit:contain}
-h1{font-size:clamp(26px,3vw,36px);line-height:1.15;margin:0;font-weight:800;letter-spacing:-.03em}.subtitle{margin:5px 0 0;color:var(--muted)}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 17px;border:1px solid var(--line);border-radius:11px;background:#fff;color:var(--text);text-decoration:none;font-weight:800}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.card{--accent:var(--blue);position:relative;display:grid;grid-template-columns:75px minmax(0,1fr) 34px;gap:0;align-items:center;min-height:112px;padding:19px 22px 19px 27px;background:rgba(255,255,255,.94);border:1px solid #dce4ec;border-radius:9px;box-shadow:0 7px 22px rgba(24,45,72,.09);text-decoration:none;color:inherit;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease;overflow:hidden}
-.card:before{content:"";position:absolute;inset:0 auto 0 0;width:6px;background:var(--accent)}
-.card:hover,.card:focus-visible{transform:translateY(-2px);border-color:#b8d4ef;box-shadow:0 12px 28px rgba(24,45,72,.14)}
-.card:focus-visible{outline:3px solid #1688f5;outline-offset:3px}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;min-height:100%}
+html{background:#f4f7fa}
+body{display:none;min-height:100vh;min-height:100dvh;font-family:Arial,Helvetica,sans-serif;color:#101d33;background:linear-gradient(90deg,rgba(255,255,255,.78),rgba(255,255,255,.58)),url("pozadi-sklad-vyrobku.jpg");background-size:cover;background-position:center;background-repeat:no-repeat;background-attachment:fixed;overflow-x:hidden}
+.page{width:100%;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+.topbar{width:100%;min-height:88px;display:flex;align-items:center;justify-content:space-between;padding:14px 34px;background:rgba(255,255,255,.96);border-bottom:1px solid #dce4ec;box-shadow:0 4px 18px rgba(18,38,63,.07);z-index:10}
+.logo-wrap{display:flex;align-items:center}.logo{display:block;width:255px;max-width:100%;height:auto}
+.back-button{height:43px;padding:0 18px;display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid #d7e0e9;border-radius:7px;background:#f7f9fb;color:#14223a;text-decoration:none;font-size:12px;font-weight:800;white-space:nowrap;box-shadow:0 2px 7px rgba(18,38,63,.05);transition:background .18s,border-color .18s,transform .18s,box-shadow .18s}
+.back-button:hover{background:#edf3f8;border-color:#b9c8d7;transform:translateY(-1px);box-shadow:0 4px 12px rgba(18,38,63,.09)}
+.back-arrow{font-size:17px;line-height:1;font-weight:700}
+.content{flex:1;width:100%;display:flex;justify-content:center;padding:55px 28px 70px}
+.content-inner{width:min(100%,1040px)}
+.heading{margin-bottom:30px;padding:23px 28px;border-radius:10px;background:rgba(255,255,255,.88);border:1px solid rgba(218,226,235,.95);box-shadow:0 7px 24px rgba(23,42,67,.07);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.heading h1{margin:0 0 7px;color:#111e34;font-size:31px;line-height:1.15;font-weight:800}
+.heading p{margin:0;color:#687a91;font-size:15px;line-height:1.45}
+.menu{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.menu-link{display:block;color:inherit;text-decoration:none}
+.menu-card{--accent:#1688ef;position:relative;width:100%;min-height:120px;display:grid;grid-template-columns:75px 1fr 34px;align-items:center;padding:19px 22px 19px 27px;overflow:hidden;background:rgba(255,255,255,.94);border:1px solid #dce4ec;border-radius:9px;box-shadow:0 7px 22px rgba(24,45,72,.09);cursor:pointer;transition:transform .18s,box-shadow .18s,border-color .18s}
+.menu-card:before{content:"";position:absolute;inset:0 auto 0 0;width:6px;background:var(--accent)}
+.menu-link:hover .menu-card,.menu-link:focus-visible .menu-card{transform:translateY(-2px);border-color:#c6d3df;box-shadow:0 12px 28px rgba(24,45,72,.14)}
+.menu-link:focus-visible{outline:3px solid #1688f5;outline-offset:3px;border-radius:9px}
+.card-stav{--accent:#1688ef}.card-operace{--accent:#20b75a}
 .icon{width:56px;height:56px;display:flex;align-items:center;justify-content:center;color:var(--accent)}
 .icon svg{width:46px;height:46px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.card h2{margin:0 0 7px;font-size:19px;line-height:1.2;font-weight:800}.card p{margin:0;color:var(--muted);font-size:14px;line-height:1.45;max-width:530px}.card small{display:inline-block;margin-top:9px;color:#6f8097;font-weight:800;font-size:11px;letter-spacing:.04em;text-transform:uppercase}.arrow{font-size:30px;color:#b7c5d4;justify-self:end}
-.message{margin:0 0 16px;padding:14px;border:1px solid #e6b5b8;border-radius:10px;background:#fff0f0;color:#88272c}.hidden{display:none}
-@media(max-width:700px){.page{padding:16px 13px 36px}.top{align-items:flex-start;margin-bottom:18px}.brand{gap:10px}.brand img{width:38px;height:38px}.subtitle{font-size:13px}.btn{min-height:40px;padding:0 12px}.grid{grid-template-columns:1fr;gap:12px}.card{min-height:112px;padding:16px 15px 16px 20px;grid-template-columns:62px minmax(0,1fr) 22px}.icon{width:48px;height:48px}.icon svg{width:40px;height:40px}.card h2{font-size:18px}}
+.card-text{min-width:0}.card-title{display:block;margin-bottom:5px;color:#101d33;font-size:20px;line-height:1.15;font-weight:800}
+.card-description{display:block;color:#687a91;font-size:14px;line-height:1.35}
+.arrow{display:flex;align-items:center;justify-content:flex-end;color:#17243a;font-size:32px;font-weight:300;transition:transform .18s}
+.menu-link:hover .arrow{transform:translateX(4px)}
+@media(max-width:800px){.topbar{padding:12px 20px}.logo{width:215px}.content{padding:40px 20px 55px}.menu{grid-template-columns:1fr}}
+@media(max-width:600px){
+body{background:linear-gradient(rgba(255,255,255,.73),rgba(255,255,255,.84)),url("pozadi-sklad-vyrobku.jpg");background-size:cover;background-position:center top;background-repeat:no-repeat;background-attachment:scroll}
+.topbar{min-height:70px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;gap:10px}.logo{width:155px}
+.back-button{height:36px;padding:0 11px;gap:5px;font-size:10px}.back-arrow{font-size:15px}
+.content{align-items:flex-start;padding:30px 14px calc(35px + env(safe-area-inset-bottom))}
+.content-inner{width:100%}.heading{margin-bottom:20px;padding:19px;border-radius:9px}
+.heading h1{font-size:26px;margin-bottom:6px}.heading p{font-size:14px}
+.menu{display:flex;flex-direction:column;gap:12px}
+.menu-card{min-height:91px;grid-template-columns:62px 1fr 25px;padding:14px 15px 14px 20px;border-radius:9px}
+.menu-card:before{width:5px}.icon{width:48px;height:48px}.icon svg{width:39px;height:39px}
+.card-title{margin-bottom:4px;font-size:17px}.card-description{font-size:12.5px}.arrow{font-size:27px}
+}
 </style></head>
-<body><main class="page">
-<header class="top"><div class="brand"><img src="logo.png" alt="KovoHladil"><div><h1>Sklad výrobků</h1><p class="subtitle">Vyberte část evidence výrobků</p></div></div><a class="btn" href="index.html">← Zpět</a></header>
-<p id="accessMessage" class="message hidden" role="alert"></p>
-<nav class="grid" aria-label="Části skladu výrobků">
-<a class="card" style="--accent:#1688ef" href="stavskladuvyrobků.html" aria-label="Otevřít stav skladu výrobků">
-<span class="icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M4 27h24M7 27V12l9-5 9 5v15M11 16h10M11 20h10M13 24h6"/><path d="M5 8h5M22 5h5"/></svg></span>
-<span><h2>Stav skladu výrobků</h2><p>Přehled stavu hotových a rozpracovaných výrobků.</p><small>Otevřít stav skladu</small></span><span class="arrow" aria-hidden="true">›</span>
+<body>
+<div class="page">
+<header class="topbar">
+<div class="logo-wrap"><img src="logo.png?v=20261130" alt="KovoHladil" class="logo"></div>
+<div class="top-actions"><a href="index.html" class="back-button"><span class="back-arrow" aria-hidden="true">←</span>ZPĚT</a></div>
+</header>
+<main class="content">
+<div class="content-inner">
+<section class="heading"><h1>Sklad výrobků</h1><p>Vyberte část evidence výrobků</p></section>
+<nav class="menu" aria-label="Části skladu výrobků">
+<a class="menu-link" href="stavskladuvyrobků.html" aria-label="Otevřít stav skladu výrobků">
+<div class="menu-card card-stav"><div class="icon" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M5 42h38M8 42V20l16-9 16 9v22M15 25h18M15 31h18M18 37h12M6 15h8M34 10h8"/></svg></div><div class="card-text"><span class="card-title">Stav skladu výrobků</span><span class="card-description">Přehled stavu hotových a rozpracovaných výrobků.</span></div><span class="arrow" aria-hidden="true">›</span></div>
 </a>
-<a class="card" style="--accent:#16a085" href="operaceskladvyrobku.html" aria-label="Otevřít operace skladu výrobků">
-<span class="icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M5 6h22v20H5zM10 11h12M10 16h12M10 21h7"/><path d="m22 22 2 2 4-5"/></svg></span>
-<span><h2>Operace skladu výrobků</h2><p>Evidence výroby, kooperací, vstupní kontroly a expedice.</p><small>Otevřít operace</small></span><span class="arrow" aria-hidden="true">›</span>
-</a></nav></main><script>
+<a class="menu-link" href="operaceskladvyrobku.html" aria-label="Otevřít operace skladu výrobků">
+<div class="menu-card card-operace"><div class="icon" aria-hidden="true"><svg viewBox="0 0 48 48"><rect x="7" y="7" width="34" height="34" rx="3"/><path d="M15 16h18M15 24h18M15 32h10"/><path d="m30 33 4 4 8-10"/></svg></div><div class="card-text"><span class="card-title">Operace skladu výrobků</span><span class="card-description">Evidence výroby, kooperací, vstupní kontroly a expedice.</span></div><span class="arrow" aria-hidden="true">›</span></div>
+</a>
+</nav>
+</div></main></div>
+<script>
 const SUPABASE_URL = "https://gmawlmsizglrnjmjegmx.supabase.co";
 const SUPABASE_KEY = "sb_publishable_vR83XyBMZWGM5r7pf8GizA_AWRmgM9i";
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
