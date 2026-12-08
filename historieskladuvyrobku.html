@@ -15,10 +15,9 @@ body{font-family:Arial,Helvetica,sans-serif;background:var(--bg);margin:0;paddin
 .tlacitka-hlavicky{display:flex;align-items:center;gap:8px}
 .zpet{display:inline-flex;align-items:center;justify-content:center;min-width:118px;height:48px;padding:0 20px;border:1px solid #d6e0eb;border-radius:10px;background:#fff;color:var(--text);text-decoration:none;font-size:15px;font-weight:800;box-shadow:0 3px 12px rgba(20,45,75,.05);cursor:pointer}
 .zpet:hover{background:#f8fafc;border-color:#c3d0df}
-.filtry{display:grid;grid-template-columns:1fr auto;gap:12px;margin-bottom:18px}
+.filtry{display:grid;grid-template-columns:1fr;gap:12px;margin-bottom:18px}
 .filtry input{width:100%;height:48px;padding:0 15px;border:1px solid #d6e0eb;border-radius:9px;background:#fff;color:var(--text);font-size:14px;font-weight:600;outline:none}
 .filtry input::placeholder{color:#8796aa}.filtry input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(22,136,245,.08)}
-.count{align-self:center;color:var(--muted);font-size:12px;font-weight:800;white-space:nowrap}
 .tabulka-hlavicka{display:grid;grid-template-columns:150px 190px minmax(200px,1fr) 175px 105px 80px;align-items:center;column-gap:16px;padding:11px 18px 11px 23px;background:#edf2f7;color:#667991;border:1px solid var(--line);border-bottom:0;border-radius:10px 10px 0 0;font-size:11px;font-weight:800}
 #seznam{background:#fff;border:1px solid var(--line);border-top:0;border-radius:0 0 10px 10px;overflow:hidden;box-shadow:0 4px 14px rgba(20,45,75,.04)}
 .zaznam{display:grid;grid-template-columns:150px 190px minmax(200px,1fr) 175px 105px 80px;align-items:center;min-height:58px;padding:6px 18px 6px 23px;margin:0;background:#fff;border:0;border-left:5px solid #8a9aab;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;text-align:left;column-gap:16px}
@@ -44,12 +43,12 @@ body{font-family:Arial,Helvetica,sans-serif;background:var(--bg);margin:0;paddin
 <body>
 <header class="hlavicka">
 <h1>Historie skladu výrobků</h1>
-<div class="tlacitka-hlavicky"><button class="zpet" id="refresh" type="button">↻ OBNOVIT</button><a class="zpet" href="Skladvýrobkůoperace.html">← ZPĚT</a></div>
+<div class="tlacitka-hlavicky"><a class="zpet" href="Skladvýrobkůoperace.html">← ZPĚT</a></div>
 </header>
 <p id="error" class="zprava" hidden></p>
-<div class="filtry"><input id="search" type="search" placeholder="Hledat výkres, průvodku, operaci nebo osobní číslo…" autocomplete="off"><span id="count" class="count"></span></div>
+<div class="filtry"><input id="search" type="search" placeholder="Hledat podle výkresu…" autocomplete="off"></div>
 <div class="obsah">
-<div class="tabulka-hlavicka"><div>DATUM</div><div>OPERACE</div><div>VÝROBEK</div><div>PRŮVODKA</div><div>POČET</div><div>OS. Č.</div></div>
+<div class="tabulka-hlavicka"><div>DATUM</div><div>OPERACE</div><div>VÝKRES</div><div>PRŮVODKA</div><div>POČET</div><div>OS. Č.</div></div>
 <div id="seznam"><p>Načítám historii…</p></div>
 </div>
 <script>
@@ -69,10 +68,9 @@ function showError(message){const e=document.getElementById("error");e.textConte
 function formatDate(v){const d=new Date(v);return Number.isNaN(d.getTime())?esc(v):esc(d.toLocaleString("cs-CZ"))}
 function actionStyle(p){if(p.kind==="centrifuge")return"odstredeno";if(["vyrobeno","vratit","schvalit"].includes(p.akce))return"pridano";if(["odeslat","expedovat","neshoda"].includes(p.akce))return"odebrano";return"neutral"}
 function signedQuantity(p){const n=Number(p.quantity)||0;if(["odeslat","expedovat","neshoda"].includes(p.akce))return"-"+nf.format(n)+" ks";if(["vyrobeno","vratit","schvalit"].includes(p.akce)||p.kind==="centrifuge")return"+"+nf.format(n)+" ks";return nf.format(n)+" ks"}
-function draw(){const q=document.getElementById("search").value.trim().toLocaleLowerCase("cs");const visible=records.filter(p=>!q||[p.date,p.action,p.product,p.route,p.quantity,p.employee,p.detail].some(v=>String(v??"").toLocaleLowerCase("cs").includes(q)));document.getElementById("count").textContent=visible.length+" "+(visible.length===1?"záznam":visible.length<5?"záznamy":"záznamů");const list=document.getElementById("seznam");if(!visible.length){list.innerHTML="<p>"+(records.length?"Pro zadaný filtr nebyly nalezeny žádné záznamy.":"Historie skladu výrobků zatím neobsahuje žádné pohyby.")+"</p>";return}list.innerHTML=visible.map(p=>{const style=actionStyle(p);return'<div class="zaznam '+style+'"><div class="datum">'+formatDate(p.date)+'</div><div class="akce '+style+'">'+esc(p.action)+(p.detail?'<span class="detail operation-detail">'+esc(p.detail)+'</span>':"")+'</div><div class="vyrobek">'+esc(p.product||"—")+'</div><div class="pruvodka">'+esc(p.route||"—")+'</div><div class="pocet '+style+'">'+signedQuantity(p)+'</div><div class="osobni">'+esc(p.employee||"—")+'</div></div>'}).join("")}
+function draw(){const q=document.getElementById("search").value.trim().toLocaleLowerCase("cs");const visible=records.filter(p=>!q||String(p.product??"").toLocaleLowerCase("cs").includes(q));const list=document.getElementById("seznam");if(!visible.length){list.innerHTML="<p>"+(records.length?"Pro zadaný filtr nebyly nalezeny žádné záznamy.":"Historie skladu výrobků zatím neobsahuje žádné pohyby.")+"</p>";return}list.innerHTML=visible.map(p=>{const style=actionStyle(p);return'<div class="zaznam '+style+'"><div class="datum">'+formatDate(p.date)+'</div><div class="akce '+style+'">'+esc(p.action)+(p.detail?'<span class="detail operation-detail">'+esc(p.detail)+'</span>':"")+'</div><div class="vyrobek">'+esc(p.product||"—")+'</div><div class="pruvodka">'+esc(p.route||"—")+'</div><div class="pocet '+style+'">'+signedQuantity(p)+'</div><div class="osobni">'+esc(p.employee||"—")+'</div></div>'}).join("")}
 async function loadHistory(){const data=await secureRead();const batches=new Map(data.sarze.map(x=>[String(x.id),x]));const employees=new Map(data.uzivatele.map(x=>[String(x.user_id),x.osobni_cislo]));const movements=data.pohyby.map(p=>{const batch=batches.get(String(p.sarze_id))||{};return{kind:"movement",date:p.vytvoreno_at,akce:p.akce,action:actionNames[p.akce]||p.akce||"POHYB",product:batch.vyrobek,route:batch.zakazka,quantity:p.ks,employee:employees.get(String(p.provedl)),detail:p.operace||((p.odkud||p.kam)?((p.odkud||"—")+" → "+(p.kam||"—")):"")}});const centrifuging=data.historie.map(p=>({kind:"centrifuge",date:p.vytvoreno_at,akce:"odstredeni",action:"ODSTŘEDĚNÍ",product:p.cislo_vykresu,route:p.pruvodka,quantity:p.pocet_kusu,employee:p.osobni_cislo,detail:""}));records=movements.concat(centrifuging).sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));draw()}
 document.getElementById("search").addEventListener("input",draw);
-document.getElementById("refresh").addEventListener("click",async e=>{const b=e.currentTarget;b.disabled=true;document.getElementById("error").hidden=true;try{await loadHistory()}catch(error){showError("Načtení historie se nezdařilo: "+(error?.message||String(error)))}finally{b.disabled=false}});
 start();
 </script>
 </body>
