@@ -31,7 +31,7 @@ h1{font-size:clamp(25px,3vw,34px);line-height:1.15;margin:0;font-weight:800;lett
 .group-head h2{margin:0;font-size:17px}
 .group-head span{color:var(--green);font-weight:850;white-space:nowrap}
 .table-wrap{overflow-x:auto}
-table{width:100%;border-collapse:collapse;min-width:1160px}
+table{width:100%;border-collapse:collapse;min-width:1040px}
 thead th{text-align:left;background:#f4f7fa;color:#52667c;font-size:10px;font-weight:850;padding:10px 9px;border-bottom:1px solid var(--line);white-space:nowrap}
 tbody td{padding:10px 9px;border-bottom:1px solid #e8edf2;vertical-align:top}
 tbody tr:last-child td{border-bottom:0}
@@ -55,7 +55,7 @@ tbody tr.data-row:hover{background:#f8fbfd}
 </head>
 <body>
 <main class="page">
-<header class="header"><div class="brand"><div><h1>Stav skladu výrobků</h1><p class="subtitle">Přehled dávek, rozpracovaných kusů a hotových výrobků</p></div></div><nav class="actions"><a class="btn" href="Skladvýrobkůoperace.html">← Menu</a></nav></header>
+<header class="header"><div class="brand"><div><h1>Stav skladu výrobků</h1></div></div><nav class="actions"><a class="btn" href="Skladvýrobkůoperace.html">← Menu</a></nav></header>
 <p id="accessMessage" class="message error hidden" role="alert"></p>
 <section class="summary" aria-label="Souhrn stavu skladu">
 <div class="metric"><span>U firmy – rozpracované</span><strong id="totalFirm">—</strong></div>
@@ -93,7 +93,7 @@ async function secureRead(){
   const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},pair.privateKey,new TextEncoder().encode(challenge.vyzva+":sklad-bezpecny:v2:"+fingerprint));
   const {data,error}=await supabaseClient.functions.invoke("vyrobky-bezpecne",{body:{...command,verejny_klic:key,vyzva_id:challenge.vyzva_id,podpis:b64url(signature)}});
   if(error){let message=data?.chyba;if(!message&&error.context){try{message=(await error.context.json())?.chyba}catch{}}throw new Error(message||"Zabezpečené načtení Supabase selhalo.")}
-  if(data?.overeno!==true||!Array.isArray(data.data?.sarze)||!Array.isArray(data.data?.kooperace)||!Array.isArray(data.data?.pohyby)||!Array.isArray(data.data?.zastavene))throw new Error("Supabase nevrátil platný stav skladu výrobků.");
+  if(data?.overeno!==true||!Array.isArray(data.data?.sarze)||!Array.isArray(data.data?.kooperace)||!Array.isArray(data.data?.pohyby)||!Array.isArray(data.data?.zastavene)||!Array.isArray(data.data?.operacniFronta))throw new Error("Supabase nevrátil platný stav skladu výrobků.");
   return data.data;
 }
 async function checkManagement(){
@@ -117,7 +117,7 @@ async function checkManagement(){
 }
 supabaseClient.auth.onAuthStateChange(event=>{if(event==="SIGNED_OUT")window.location.replace("login.html")});
 
-const state={sarze:[],kooperace:[],pohyby:[],zastavene:[]};
+const state={sarze:[],kooperace:[],pohyby:[],zastavene:[],operacniFronta:[]};
 const nf=new Intl.NumberFormat("cs-CZ");
 function esc(v){return String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#039;")}
 function ks(v){return nf.format(Number(v)||0)+" ks"}
@@ -134,46 +134,70 @@ function containsState(s,filter){
  return filter==="firm"?Number(s.u_firmy)>0:filter==="coop"?ops.length>0:filter==="inspection"?Number(s.ke_kontrole)>0:filter==="ready"?Number(s.hotovo)>0:filter==="reject"?(Number(s.neshoda)>0||stoppedQty(s)>0):filter==="shipped"?Number(s.expedovano)>0:true;
 }
 function draw(){
- const product=document.getElementById("filterProduct").value.trim().toLocaleLowerCase("cs");
- const batch=document.getElementById("filterBatch").value.trim().toLocaleLowerCase("cs");
- const filterState=document.getElementById("filterState").value;
- const allCoop=state.kooperace.reduce((a,k)=>a+(Number(k.ks)||0),0);
- const sum=k=>state.sarze.reduce((a,s)=>a+(Number(s[k])||0),0);
- document.getElementById("totalFirm").textContent=ks(sum("u_firmy"));
- document.getElementById("totalCoop").textContent=ks(allCoop);
- document.getElementById("totalInspection").textContent=ks(sum("ke_kontrole"));
- document.getElementById("totalReady").textContent=ks(sum("hotovo"));
- document.getElementById("totalReject").textContent=ks(sum("neshoda")+state.zastavene.reduce((n,z)=>n+remainingStopped(z),0));
- document.getElementById("totalShipped").textContent=ks(sum("expedovano"));
- const filtered=state.sarze.filter(s=>(!product||String(s.vyrobek||"").toLocaleLowerCase("cs").includes(product))&&(!batch||(String(s.id||"").includes(batch)||String(s.zakazka||"").toLocaleLowerCase("cs").includes(batch)))&&containsState(s,filterState));
- const grouped=new Map();
- filtered.forEach(s=>{const key=String(s.vyrobek||"NEUVEDENO");if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(s)});
- const names=Array.from(grouped.keys()).sort((a,b)=>a.localeCompare(b,"cs",{numeric:true}));
- document.getElementById("count").textContent=filtered.length+" "+(filtered.length===1?"dávka":filtered.length<5?"dávky":"dávek");
+ const number = value => Number(value)||0;
+ const rowMap = new Map();
+ const ensure = (drawing, route) => {
+  const product = String(drawing||"NEUVEDENO").trim()||"NEUVEDENO";
+  const pruvodka = String(route||"").trim();
+  const key = JSON.stringify([product,pruvodka]);
+  if(!rowMap.has(key)) rowMap.set(key,{product,pruvodka,sarze:[],odstredeni:0,odmasteni:0,kooperace:0,prijem:0,hotovo:0,zastavene:0});
+  return rowMap.get(key);
+ };
+ state.sarze.forEach(s=>{
+  const row=ensure(s.vyrobek,s.zakazka);
+  row.sarze.push(s);
+  row.hotovo+=number(s.hotovo);
+  row.prijem+=number(s.ke_kontrole);
+  row.zastavene+=number(s.neshoda);
+  row.kooperace+=activeCoops(s).reduce((sum,k)=>sum+number(k.ks),0);
+ });
+ state.zastavene.forEach(z=>{
+  const remaining=remainingStopped(z);
+  if(remaining>0)ensure(z.cislo_vykresu,z.pruvodka).zastavene+=remaining;
+ });
+ state.operacniFronta.forEach(q=>{
+  const qty=number(q.cekajici_ks);
+  if(qty<=0)return;
+  const row=ensure(q.cislo_vykresu,q.pruvodka);
+  if(q.operace==="odstredeni")row.odstredeni+=qty;
+  else if(q.operace==="odmasteni")row.odmasteni+=qty;
+  else if(q.operace==="kooperace")row.kooperace+=qty;
+  else if(q.operace==="kontrola")row.prijem+=qty;
+ });
+ const byDrawing=new Map();
+ Array.from(rowMap.values()).forEach(row=>{
+  if(!byDrawing.has(row.product))byDrawing.set(row.product,[]);
+  byDrawing.get(row.product).push(row);
+ });
+ const names=Array.from(byDrawing.keys()).sort((a,b)=>a.localeCompare(b,"cs",{numeric:true}));
+ const allRows=Array.from(rowMap.values());
+ document.getElementById("count").textContent=allRows.length+" "+(allRows.length===1?"položka":allRows.length<5?"položky":"položek");
  const out=document.getElementById("groups");
- renderUnlinkedStops();
- if(!filtered.length){out.innerHTML='<div class="empty">Pro zvolené filtry nebyly nalezeny žádné výrobní dávky.</div>';return}
+ if(!allRows.length){out.innerHTML='<div class="empty">Ve skladu zatím nejsou žádné výrobky ani rozpracované kusy.</div>';return}
+ let historyIndex=0;
  out.innerHTML=names.map(name=>{
-  const rows=grouped.get(name).sort((a,b)=>Number(b.id)-Number(a.id));
-  const ready=rows.reduce((n,s)=>n+(Number(s.hotovo)||0),0);
-  const tableRows=rows.map(s=>{
-   const ops=activeCoops(s);
-   const opHtml=ops.length?'<div class="coop-list">'+ops.map(k=>'<div class="coop-item">'+esc(k.operace)+': <b>'+esc(ks(k.ks))+'</b></div>').join("")+'</div>':'<span class="muted">—</span>';
-   const events=state.pohyby.filter(p=>Number(p.sarze_id)===Number(s.id)).sort((a,b)=>new Date(b.vytvoreno_at)-new Date(a.vytvoreno_at));
-   const stops=stoppedFor(s).sort((a,b)=>new Date(b.vytvoreno_at)-new Date(a.vytvoreno_at));
+  const rows=byDrawing.get(name).sort((a,b)=>a.pruvodka.localeCompare(b.pruvodka,"cs",{numeric:true}));
+  const ready=rows.reduce((n,row)=>n+row.hotovo,0);
+  const tableRows=rows.map(row=>{
+   const ids=new Set(row.sarze.map(s=>Number(s.id)));
+   const events=state.pohyby.filter(p=>ids.has(Number(p.sarze_id))).sort((a,b)=>new Date(b.vytvoreno_at)-new Date(a.vytvoreno_at));
+   const stops=state.zastavene.filter(z=>String(z.cislo_vykresu||"NEUVEDENO").trim()===row.product&&String(z.pruvodka||"").trim()===row.pruvodka&&remainingStopped(z)>0).sort((a,b)=>new Date(b.vytvoreno_at)-new Date(a.vytvoreno_at));
    const stopHtml=stops.length?'<h4 class="history-title">Zastavené kusy při příjmu</h4><table class="events"><thead><tr><th>DATUM</th><th>ZBÝVÁ / PŮVODNĚ</th><th>POZNÁMKA</th><th>OSOBNÍ ČÍSLO</th></tr></thead><tbody>'+stops.map(z=>'<tr><td>'+timestamp(z.vytvoreno_at)+'</td><td class="qty bad">'+esc(ks(remainingStopped(z)))+' / '+esc(ks(z.pocet_kusu))+'</td><td>'+esc(z.poznamka||"—")+'</td><td>'+esc(z.osobni_cislo||"—")+'</td></tr>').join("")+'</tbody></table>':"";
    const hist=events.length?'<table class="events"><thead><tr><th>DATUM</th><th>POHYB</th><th>OPERACE</th><th>ODKUD → KAM</th><th>POČET</th><th>POZNÁMKA</th></tr></thead><tbody>'+events.map(p=>'<tr><td>'+timestamp(p.vytvoreno_at)+'</td><td>'+esc(actionLabel(p.akce))+'</td><td>'+esc(p.operace||"—")+'</td><td>'+esc((p.odkud||"—")+" → "+(p.kam||"—"))+'</td><td class="qty">'+esc(ks(p.ks))+'</td><td>'+esc(p.poznamka||"—")+'</td></tr>').join("")+'</tbody></table>':'<div class="muted">Zatím bez pohybů.</div>';
-   const detailId="history-"+s.id;
-   const rejectQty=(Number(s.neshoda)||0)+stops.reduce((n,z)=>n+(Number(z.pocet_kusu)||0),0);
-   return '<tr class="data-row"><td><span class="product">'+esc(s.vyrobek)+'</span></td><td><span class="batch">#'+esc(s.id)+'</span>'+(s.zakazka?'<div class="muted">'+esc(s.zakazka)+'</div>':"")+'</td><td>'+esc(ks(s.pocet_vyrobeno))+'</td><td class="qty">'+esc(ks(s.u_firmy))+'</td><td>'+opHtml+'</td><td>'+esc(ks(s.ke_kontrole))+'</td><td class="qty ready">'+esc(ks(s.hotovo))+'</td><td class="qty '+(rejectQty>0?"bad":"")+'">'+esc(ks(rejectQty))+'</td><td>'+esc(ks(s.expedovano))+'</td><td>'+timestamp(s.vytvoreno_at)+'</td><td><button class="details-button" type="button" data-target="'+detailId+'">Pohyby ('+(events.length+stops.length)+')</button></td></tr><tr id="'+detailId+'" class="history-row hidden"><td colspan="11"><p class="history-title">Historie dávky #'+esc(s.id)+'</p>'+(hist+stopHtml)+'</td></tr>';
+   const detailId="history-"+(++historyIndex),detailCount=events.length+stops.length;
+   return '<tr class="data-row"><td><span class="product">'+esc(row.product)+'</span></td><td><span class="batch">'+esc(row.pruvodka||"—")+'</span></td><td class="qty">'+esc(ks(row.odstredeni))+'</td><td class="qty">'+esc(ks(row.odmasteni))+'</td><td class="qty coop">'+esc(ks(row.kooperace))+'</td><td class="qty">'+esc(ks(row.prijem))+'</td><td class="qty ready">'+esc(ks(row.hotovo))+'</td><td class="qty '+(row.zastavene>0?"bad":"")+'">'+esc(ks(row.zastavene))+'</td><td><button class="details-button" type="button" data-target="'+detailId+'" data-count="'+detailCount+'">Pohyby ('+detailCount+')</button></td></tr><tr id="'+detailId+'" class="history-row hidden"><td colspan="9"><p class="history-title">Historie · výkres '+esc(row.product)+' · průvodka '+esc(row.pruvodka||"—")+'</p>'+(hist+stopHtml)+'</td></tr>';
   }).join("");
-  return '<section class="group"><div class="group-head"><h2>'+esc(name)+'</h2><span>Hotové k expedici: '+esc(ks(ready))+'</span></div><div class="table-wrap"><table><thead><tr><th>VÝROBEK</th><th>DÁVKA / ZAKÁZKA</th><th>VYROBENO</th><th>U FIRMY</th><th>V KOOPERACI</th><th>ČEKÁ NA KONTROLU</th><th>HOTOVÉ</th><th>ZASTAVENÉ</th><th>EXPEDOVÁNO</th><th>DATUM</th><th>HISTORIE</th></tr></thead><tbody>'+tableRows+'</tbody></table></div></section>';
+  return '<section class="group"><div class="group-head"><h2>'+esc(name)+'</h2><span>Hotové k expedici: '+esc(ks(ready))+'</span></div><div class="table-wrap"><table><thead><tr><th>VÝKRES</th><th>PRŮVODKA</th><th>ODSTŘEDĚNÍ</th><th>ODMAŠTĚNÍ</th><th>KOOPERACE</th><th>PŘÍJEM</th><th>HOTOVÉ K EXPEDICI</th><th>ZASTAVENÉ</th><th>HISTORIE</th></tr></thead><tbody>'+tableRows+'</tbody></table></div></section>';
  }).join("");
- out.querySelectorAll(".details-button").forEach(button=>button.addEventListener("click",()=>{const row=document.getElementById(button.dataset.target);row.classList.toggle("hidden");button.textContent=(row.classList.contains("hidden")?"Pohyby (":"Skrýt pohyby (")+button.textContent.match(/\d+\)/)?.[0]}));
+ out.querySelectorAll(".details-button").forEach(button=>button.addEventListener("click",()=>{
+  const row=document.getElementById(button.dataset.target);
+  row.classList.toggle("hidden");
+  button.textContent=(row.classList.contains("hidden")?"Pohyby (":"Skrýt pohyby (")+button.dataset.count+")";
+ }));
 }
 async function loadStatus(){
  const result=await secureRead();
- state.sarze=result.sarze;state.kooperace=result.kooperace;state.pohyby=result.pohyby;state.zastavene=result.zastavene;
+ state.sarze=result.sarze;state.kooperace=result.kooperace;state.pohyby=result.pohyby;state.zastavene=result.zastavene;state.operacniFronta=result.operacniFronta;
  document.getElementById("loading").classList.add("hidden");draw();
 }
 document.getElementById("filterProduct").addEventListener("input",draw);
