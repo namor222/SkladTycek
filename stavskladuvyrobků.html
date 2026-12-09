@@ -127,6 +127,7 @@ function activeCoops(s){return state.kooperace.filter(k=>Number(k.sarze_id)===Nu
 function remainingStopped(z){return Math.max(0,(Number(z.pocet_kusu)||0)-(Number(z.opraveno_kusu)||0)-(Number(z.zlikvidovano_kusu)||0))}
 function stoppedFor(s){return state.zastavene.filter(z=>Number(z.sarze_id)===Number(s.id)&&remainingStopped(z)>0)}
 function stoppedQty(s){return stoppedFor(s).reduce((n,z)=>n+remainingStopped(z),0)}
+function renderUnlinkedStops(){const host=document.getElementById("unlinkedStops"),rows=state.zastavene.filter(z=>!z.sarze_id&&remainingStopped(z)>0);if(!rows.length){host.innerHTML="";return}host.innerHTML='<section class="group"><div class="group-head"><h2>Zastavené kusy bez dobré skladové dávky</h2><span>'+esc(ks(rows.reduce((n,z)=>n+remainingStopped(z),0)))+' čeká na rozhodnutí</span></div><div class="table-wrap"><table><thead><tr><th>VÝROBEK</th><th>PRŮVODKA</th><th>ZBÝVÁ / PŮVODNĚ</th><th>POZNÁMKA</th><th>DATUM</th><th>OS. Č.</th></tr></thead><tbody>'+rows.map(z=>'<tr><td class="qty bad">'+esc(z.cislo_vykresu)+'</td><td>'+esc(z.pruvodka)+'</td><td class="qty bad">'+esc(ks(remainingStopped(z)))+' / '+esc(ks(z.pocet_kusu))+'</td><td>'+esc(z.poznamka||"—")+'</td><td>'+timestamp(z.vytvoreno_at)+'</td><td>'+esc(z.osobni_cislo||"—")+'</td></tr>').join("")+'</tbody></table></div></section>'}
 function containsState(s,filter){
  if(!filter)return true;
  const ops=activeCoops(s);
@@ -150,6 +151,7 @@ function draw(){
  const names=Array.from(grouped.keys()).sort((a,b)=>a.localeCompare(b,"cs",{numeric:true}));
  document.getElementById("count").textContent=filtered.length+" "+(filtered.length===1?"dávka":filtered.length<5?"dávky":"dávek");
  const out=document.getElementById("groups");
+ renderUnlinkedStops();
  if(!filtered.length){out.innerHTML='<div class="empty">Pro zvolené filtry nebyly nalezeny žádné výrobní dávky.</div>';return}
  out.innerHTML=names.map(name=>{
   const rows=grouped.get(name).sort((a,b)=>Number(b.id)-Number(a.id));
