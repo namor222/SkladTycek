@@ -35,6 +35,11 @@ function validParams(action:string,value:unknown){
     const p=value as Record<string,unknown>,idField=action==="vytvorit-balik-kooperace"?"fronta_id":"balik_id";
     return presnaPole(p,[idField,"pocet"])&&Number.isSafeInteger(p[idField])&&Number(p[idField])>0&&Number.isSafeInteger(p.pocet)&&Number(p.pocet)>0&&Number(p.pocet)<=100000000;
   }
+  if(action==="otevrit-aktualni-vykres"){
+    if(!value||typeof value!=="object"||Array.isArray(value))return false;
+    const p=value as Record<string,unknown>;
+    return presnaPole(p,["cislo_vykresu"])&&typeof p.cislo_vykresu==="string"&&/^[0-9]{5}$/.test(p.cislo_vykresu);
+  }
   if(action==="uzavrit-zbytek-kooperace"){
     if(!value||typeof value!=="object"||Array.isArray(value))return false;
     const p=value as Record<string,unknown>;
@@ -104,7 +109,7 @@ Deno.serve(async(req:Request)=>{
     let parsed:unknown;try{parsed=JSON.parse(raw)}catch{return odpoved({chyba:"Neplatný JSON."},400)}
     if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))return odpoved({chyba:"Neplatný požadavek."},400);
     const body=parsed as Record<string,unknown>,allowed=["akce","metoda","cesta","parametry","verejny_klic","vyzva_id","podpis"];
-    if(Object.keys(body).length!==allowed.length||Object.keys(body).some(k=>!allowed.includes(k))||typeof body.akce!=="string"||body.metoda!=="POST"||body.cesta!=="/functions/v1/vyrobky-operacni-bezpecne"||!["cteni","zpracovat","zahajit-odmasteni","zapsat-prijem","vyridit-zastavene","upravit-vahu-kooperace","smazat-nedoruceny-zaznam","potvrdit-prijem","vytvorit-balik-kooperace","potvrdit-prijem-baliku","uzavrit-zbytek-kooperace"].includes(body.akce)||!validParams(body.akce,body.parametry))return odpoved({chyba:"Operace není povolena."},400);
+    if(Object.keys(body).length!==allowed.length||Object.keys(body).some(k=>!allowed.includes(k))||typeof body.akce!=="string"||body.metoda!=="POST"||body.cesta!=="/functions/v1/vyrobky-operacni-bezpecne"||!["cteni","zpracovat","zahajit-odmasteni","zapsat-prijem","vyridit-zastavene","upravit-vahu-kooperace","smazat-nedoruceny-zaznam","potvrdit-prijem","vytvorit-balik-kooperace","potvrdit-prijem-baliku","uzavrit-zbytek-kooperace","otevrit-aktualni-vykres"].includes(body.akce)||!validParams(body.akce,body.parametry))return odpoved({chyba:"Operace není povolena."},400);
     if(!platnyKlic(body.verejny_klic)||typeof body.vyzva_id!=="string"||! /^[0-9a-f-]{36}$/i.test(body.vyzva_id)||typeof body.podpis!=="string"||body.podpis.length!==86)return odpoved({chyba:"Chybí platné ověření prohlížeče."},400);
     const pub={kty:"EC",crv:"P-256",x:body.verejny_klic.x,y:body.verejny_klic.y};
     const {data:browser,error:browserError}=await admin.from("schvalene_prohlizece").select("id,stav").eq("user_id",userId).eq("verejny_klic",JSON.stringify(pub)).maybeSingle();
@@ -132,6 +137,16 @@ Deno.serve(async(req:Request)=>{
         rows(admin,"sklad_vyrobku_kooperacni_balicky","vytvoreno_at"),
       ]);
       return odpoved({overeno:true,data:{fronta:fronta.filter(x=>Number(x.cekajici_ks)>0),trasy,behy,odmastene,historie,zastavene,vyrizeni,vahy,baliky:baliky.filter(x=>!x.uzavreno_at&&Number(x.pocet_prijato)<Number(x.pocet_odeslano))}});
+    }
+    if(body.akce==="otevrit-aktualni-vykres"){
+      const p=body.parametry as Record<string,unknown>;
+      const {data:v,error:ve}=await admin.from("technicka_dokumentace_verze").select("nazev,mime,storage_path,verze,revize").eq("typ","vykresy").is("stroj",null).eq("cislo",p.cislo_vykresu).eq("stav","aktualni").maybeSingle();
+      if(ve)return odpoved({chyba:"Nelze načíst aktuální výkres."},500);
+      if(!v)return odpoved({chyba:"Pro tento výkres není uložen aktuální soubor."},404);
+      if(!["application/pdf","image/jpeg","image/png","image/webp"].includes(v.mime))return odpoved({chyba:"Formát aktuálního výkresu nelze zobrazit."},415);
+      const {data:signed,error:se}=await admin.storage.from("vykresy").createSignedUrl(v.storage_path,120);
+      if(se||!signed?.signedUrl)return odpoved({chyba:"Aktuální výkres nelze bezpečně otevřít."},500);
+      return odpoved({overeno:true,data:{url:signed.signedUrl,mime:v.mime,nazev:v.nazev,revize:v.revize,verze:v.verze}});
     }
     if(body.akce==="smazat-nedoruceny-zaznam"){
       const p=body.parametry as Record<string,unknown>;
@@ -198,3 +213,4 @@ Deno.serve(async(req:Request)=>{
     return odpoved({overeno:true,data:result});
   }catch(e){return odpoved({chyba:e instanceof Error?e.message:"Operaci se nepodařilo dokončit."},400)}
 });
+
