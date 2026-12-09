@@ -161,7 +161,7 @@ function draw(){
   const row=ensure(q.cislo_vykresu,q.pruvodka);
   if(q.operace==="odstredeni")row.odstredeni+=qty;
   else if(q.operace==="odmasteni")row.odmasteni+=qty;
-  else if(q.operace==="kooperace")row.kooperace+=qty;
+  else if(q.operace==="kooperace"||q.operace==="prijem")row.kooperace+=qty;
   else if(q.operace==="kontrola")row.prijem+=qty;
  });
  const byDrawing=new Map();
