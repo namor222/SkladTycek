@@ -88,7 +88,7 @@ async function secureRead(){
   const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},pair.privateKey,new TextEncoder().encode(challenge.vyzva+":sklad-bezpecny:v2:"+fingerprint));
   const {data,error}=await supabaseClient.functions.invoke("vyrobky-bezpecne",{body:{...command,verejny_klic:key,vyzva_id:challenge.vyzva_id,podpis:b64url(signature)}});
   if(error){let message=data?.chyba;if(!message&&error.context){try{message=(await error.context.json())?.chyba}catch{}}throw new Error(message||"Zabezpečené načtení Supabase selhalo.")}
-  if(data?.overeno!==true||!Array.isArray(data.data?.sarze)||!Array.isArray(data.data?.kooperace)||!Array.isArray(data.data?.pohyby)||!Array.isArray(data.data?.zastavene)||!Array.isArray(data.data?.operacniFronta))throw new Error("Supabase nevrátil platný stav skladu výrobků.");
+  if(data?.overeno!==true||!Array.isArray(data.data?.sarze)||!Array.isArray(data.data?.kooperace)||!Array.isArray(data.data?.pohyby)||!Array.isArray(data.data?.zastavene)||!Array.isArray(data.data?.operacniFronta)||!Array.isArray(data.data?.kooperacniBaliky))throw new Error("Supabase nevrátil platný stav skladu výrobků.");
   return data.data;
 }
 async function checkManagement(){
@@ -112,7 +112,7 @@ async function checkManagement(){
 }
 supabaseClient.auth.onAuthStateChange(event=>{if(event==="SIGNED_OUT")window.location.replace("login.html")});
 
-const state={sarze:[],kooperace:[],pohyby:[],zastavene:[],operacniFronta:[]};
+const state={sarze:[],kooperace:[],pohyby:[],zastavene:[],operacniFronta:[],kooperacniBaliky:[]};
 const nf=new Intl.NumberFormat("cs-CZ");
 function esc(v){return String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#039;")}
 function ks(v){return nf.format(Number(v)||0)+" ks"}
@@ -161,6 +161,13 @@ function draw(){
   else if(q.operace==="kooperace"||q.operace==="prijem")row.kooperace+=qty;
   else if(q.operace==="kontrola")row.prijem+=qty;
  });
+ state.kooperacniBaliky.forEach(b=>{
+  const qty=Math.max(0,number(b.pocet_odeslano)-number(b.pocet_prijato));
+  if(qty<=0)return;
+  const row=ensure(b.cislo_vykresu,b.pruvodka);
+  markFirstAt(row,b.vytvoreno_at);
+  row.kooperace+=qty;
+ });
  const byDrawing=new Map();
  Array.from(rowMap.values()).forEach(row=>{
   if(!byDrawing.has(row.product))byDrawing.set(row.product,[]);
@@ -181,7 +188,7 @@ function draw(){
 }
 async function loadStatus(){
  const result=await secureRead();
- state.sarze=result.sarze;state.kooperace=result.kooperace;state.pohyby=result.pohyby;state.zastavene=result.zastavene;state.operacniFronta=result.operacniFronta;
+ state.sarze=result.sarze;state.kooperace=result.kooperace;state.pohyby=result.pohyby;state.zastavene=result.zastavene;state.operacniFronta=result.operacniFronta;state.kooperacniBaliky=result.kooperacniBaliky;
  document.getElementById("loading").classList.add("hidden");draw();
 }
 document.getElementById("filterProduct").addEventListener("input",draw);
