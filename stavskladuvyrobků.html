@@ -140,12 +140,14 @@ function draw(){
   const product = String(drawing||"NEUVEDENO").trim()||"NEUVEDENO";
   const pruvodka = String(route||"").trim();
   const key = JSON.stringify([product,pruvodka]);
-  if(!rowMap.has(key)) rowMap.set(key,{product,pruvodka,sarze:[],odstredeni:0,odmasteni:0,kooperace:0,prijem:0,hotovo:0,zastavene:0});
+  if(!rowMap.has(key)) rowMap.set(key,{product,pruvodka,sarze:[],firstAt:null,odstredeni:0,odmasteni:0,kooperace:0,prijem:0,hotovo:0,zastavene:0});
   return rowMap.get(key);
  };
+ const markFirstAt=(row,value)=>{const time=new Date(value||"").getTime();if(Number.isFinite(time)&&(row.firstAt===null||time<row.firstAt))row.firstAt=time};
  state.sarze.forEach(s=>{
   const row=ensure(s.vyrobek,s.zakazka);
   row.sarze.push(s);
+  markFirstAt(row,s.vytvoreno_at);
   row.hotovo+=number(s.hotovo);
   row.prijem+=number(s.ke_kontrole);
   row.zastavene+=number(s.neshoda);
@@ -159,6 +161,7 @@ function draw(){
   const qty=number(q.cekajici_ks);
   if(qty<=0)return;
   const row=ensure(q.cislo_vykresu,q.pruvodka);
+  markFirstAt(row,q.vytvoreno_at);
   if(q.operace==="odstredeni")row.odstredeni+=qty;
   else if(q.operace==="odmasteni")row.odmasteni+=qty;
   else if(q.operace==="kooperace"||q.operace==="prijem")row.kooperace+=qty;
@@ -169,14 +172,15 @@ function draw(){
   if(!byDrawing.has(row.product))byDrawing.set(row.product,[]);
   byDrawing.get(row.product).push(row);
  });
- const names=Array.from(byDrawing.keys()).sort((a,b)=>a.localeCompare(b,"cs",{numeric:true}));
+ const oldestTime=rows=>Math.min(...rows.map(row=>row.firstAt??Infinity));
+ const names=Array.from(byDrawing.keys()).sort((a,b)=>oldestTime(byDrawing.get(a))-oldestTime(byDrawing.get(b))||a.localeCompare(b,"cs",{numeric:true}));
  const allRows=Array.from(rowMap.values());
  document.getElementById("count").textContent=allRows.length+" "+(allRows.length===1?"položka":allRows.length<5?"položky":"položek");
  const out=document.getElementById("groups");
  if(!allRows.length){out.innerHTML='<div class="empty">Ve skladu zatím nejsou žádné výrobky ani rozpracované kusy.</div>';return}
  let historyIndex=0;
  out.innerHTML=names.map(name=>{
-  const rows=byDrawing.get(name).sort((a,b)=>a.pruvodka.localeCompare(b.pruvodka,"cs",{numeric:true}));
+  const rows=byDrawing.get(name).sort((a,b)=>(a.firstAt??Infinity)-(b.firstAt??Infinity)||a.pruvodka.localeCompare(b.pruvodka,"cs",{numeric:true}));
   const ready=rows.reduce((n,row)=>n+row.hotovo,0);
   const tableRows=rows.map(row=>{
    const ids=new Set(row.sarze.map(s=>Number(s.id)));
@@ -206,3 +210,4 @@ document.getElementById("filterState").addEventListener("change",draw);
 
 checkManagement();
 </script></body></html>
+
