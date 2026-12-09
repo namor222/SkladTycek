@@ -35,6 +35,11 @@ function validParams(action:string,value:unknown){
     const p=value as Record<string,unknown>,idField=action==="vytvorit-balik-kooperace"?"fronta_id":"balik_id";
     return presnaPole(p,[idField,"pocet"])&&Number.isSafeInteger(p[idField])&&Number(p[idField])>0&&Number.isSafeInteger(p.pocet)&&Number(p.pocet)>0&&Number(p.pocet)<=100000000;
   }
+  if(action==="uzavrit-zbytek-kooperace"){
+    if(!value||typeof value!=="object"||Array.isArray(value))return false;
+    const p=value as Record<string,unknown>;
+    return presnaPole(p,["balik_id"])&&Number.isSafeInteger(p.balik_id)&&Number(p.balik_id)>0;
+  }
   if(action==="potvrdit-prijem"){
     if(!value||typeof value!=="object"||Array.isArray(value))return false;
     const p=value as Record<string,unknown>;
@@ -99,7 +104,7 @@ Deno.serve(async(req:Request)=>{
     let parsed:unknown;try{parsed=JSON.parse(raw)}catch{return odpoved({chyba:"Neplatný JSON."},400)}
     if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))return odpoved({chyba:"Neplatný požadavek."},400);
     const body=parsed as Record<string,unknown>,allowed=["akce","metoda","cesta","parametry","verejny_klic","vyzva_id","podpis"];
-    if(Object.keys(body).length!==allowed.length||Object.keys(body).some(k=>!allowed.includes(k))||typeof body.akce!=="string"||body.metoda!=="POST"||body.cesta!=="/functions/v1/vyrobky-operacni-bezpecne"||!["cteni","zpracovat","zahajit-odmasteni","zapsat-prijem","vyridit-zastavene","upravit-vahu-kooperace","smazat-nedoruceny-zaznam","potvrdit-prijem","vytvorit-balik-kooperace","potvrdit-prijem-baliku"].includes(body.akce)||!validParams(body.akce,body.parametry))return odpoved({chyba:"Operace není povolena."},400);
+    if(Object.keys(body).length!==allowed.length||Object.keys(body).some(k=>!allowed.includes(k))||typeof body.akce!=="string"||body.metoda!=="POST"||body.cesta!=="/functions/v1/vyrobky-operacni-bezpecne"||!["cteni","zpracovat","zahajit-odmasteni","zapsat-prijem","vyridit-zastavene","upravit-vahu-kooperace","smazat-nedoruceny-zaznam","potvrdit-prijem","vytvorit-balik-kooperace","potvrdit-prijem-baliku","uzavrit-zbytek-kooperace"].includes(body.akce)||!validParams(body.akce,body.parametry))return odpoved({chyba:"Operace není povolena."},400);
     if(!platnyKlic(body.verejny_klic)||typeof body.vyzva_id!=="string"||! /^[0-9a-f-]{36}$/i.test(body.vyzva_id)||typeof body.podpis!=="string"||body.podpis.length!==86)return odpoved({chyba:"Chybí platné ověření prohlížeče."},400);
     const pub={kty:"EC",crv:"P-256",x:body.verejny_klic.x,y:body.verejny_klic.y};
     const {data:browser,error:browserError}=await admin.from("schvalene_prohlizece").select("id,stav").eq("user_id",userId).eq("verejny_klic",JSON.stringify(pub)).maybeSingle();
@@ -150,6 +155,12 @@ Deno.serve(async(req:Request)=>{
       const p=body.parametry as Record<string,unknown>;
       const {data:result,error}=await admin.rpc("sklad_vyrobku_kooperacni_balik_prijmout",{p_user_id:userId,p_balik_id:p.balik_id,p_pocet:p.pocet});
       if(error)return odpoved({chyba:error.message||"Potvrzení příjmu balíku se nezdařilo."},400);
+      return odpoved({overeno:true,data:result});
+    }
+    if(body.akce==="uzavrit-zbytek-kooperace"){
+      const p=body.parametry as Record<string,unknown>;
+      const {data:result,error}=await admin.rpc("sklad_vyrobku_kooperacni_balik_uzavrit_nedoruceno",{p_user_id:userId,p_balik_id:p.balik_id});
+      if(error)return odpoved({chyba:error.message||"Uzavření zbytku kooperace se nezdařilo."},400);
       return odpoved({overeno:true,data:result});
     }
     if(body.akce==="potvrdit-prijem"){
