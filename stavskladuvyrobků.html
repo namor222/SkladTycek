@@ -162,7 +162,7 @@ function draw(){
   else if(q.operace==="kontrola")row.prijem+=qty;
  });
  state.kooperacniBaliky.forEach(b=>{
-  const qty=Math.max(0,number(b.pocet_odeslano)-number(b.pocet_prijato));
+  const qty=Math.max(0,number(b.pocet_odeslano)-number(b.pocet_prijato)-number(b.pocet_nedoruceno));
   if(qty<=0)return;
   const row=ensure(b.cislo_vykresu,b.pruvodka);
   markFirstAt(row,b.vytvoreno_at);
@@ -197,5 +197,6 @@ document.getElementById("filterState").addEventListener("change",draw);
 
 checkManagement();
 </script></body></html>
+
 
 
