@@ -44,11 +44,11 @@
       .material-history-body{padding:16px 18px 20px}
       .material-history-status{margin:0 0 12px;color:#687b90}
       .material-history-table-wrap{overflow:auto;border:1px solid #d8e1e9;border-radius:10px;background:#fff}
-      .material-history-table{width:100%;border-collapse:collapse;min-width:880px}
+      .material-history-table{width:100%;border-collapse:collapse;min-width:760px}
       .material-history-table th{padding:10px 12px;background:#eaf1f7;color:#52667c;text-align:left;font-size:11px;white-space:nowrap}
       .material-history-table td{padding:11px 12px;border-top:1px solid #e5ebf1;vertical-align:top}
       .material-history-table tbody tr:nth-child(even){background:#f8fafc}
-      .material-history-operation{font-weight:850;color:#10233e}.material-history-quantity{font-weight:850;color:#13834b;white-space:nowrap}
+      .material-history-operation{font-weight:850;color:#10233e}.material-history-operation.is-withdrawal,.material-history-quantity{font-weight:850;color:#d62828;white-space:nowrap}
       .material-history-note{color:#687b90;font-size:12px}
       @media(max-width:600px){.material-history-head{padding:12px}.material-history-body{padding:12px}.material-history-head h2{font-size:17px}}
     `;
@@ -73,13 +73,11 @@
         const rows = await secureRead(route);
         if (!rows.length) { status.textContent = "V historii skladu materiálu není pro tuto průvodku žádný záznam."; return; }
         status.textContent = rows.length >= 300 ? "Zobrazeno posledních 300 záznamů." : rows.length + (rows.length === 1 ? " záznam" : rows.length < 5 ? " záznamy" : " záznamů");
-        results.innerHTML = '<div class="material-history-table-wrap"><table class="material-history-table"><thead><tr><th>DATUM</th><th>OPERACE</th><th>MATERIÁL</th><th>DRUH</th><th>ROZMĚR</th><th>JAKOST</th><th>TAVBA</th><th>POČET</th><th>OS. Č.</th><th>ID MATERIÁLU</th></tr></thead><tbody>' + rows.map(row => {
+        results.innerHTML = '<div class="material-history-table-wrap"><table class="material-history-table"><thead><tr><th>DATUM</th><th>OPERACE</th><th>SMKH</th><th>TAVBA</th><th>POČET</th><th>OS. Č.</th><th>ID MATERIÁLU</th></tr></thead><tbody>' + rows.map(row => {
           const date = row.datum_operace ? new Intl.DateTimeFormat("cs-CZ",{dateStyle:"short",timeStyle:"short"}).format(new Date(row.datum_operace)) : "—";
-          const material = [row.csn,row.en_wnr,row.material].filter(Boolean).join(" · ") || "—";
-          const size = [row.rozmer,row.delka_mm != null ? nf.format(Number(row.delka_mm)) + " mm" : null].filter(Boolean).join(" · ") || "—";
           const qty = row.pocet_operace == null ? "—" : nf.format(Number(row.pocet_operace)) + " ks";
-          const details = [row.tolerance,row.stav].filter(Boolean).join(" · ");
-          return '<tr><td>' + esc(date) + '</td><td class="material-history-operation">' + esc(row.operace || "—") + (details ? '<div class="material-history-note">' + esc(details) + '</div>' : "") + '</td><td>' + esc(material) + '</td><td>' + esc(row.druh || "—") + '</td><td>' + esc(size) + '</td><td>' + esc(row.jakost || "—") + '</td><td>' + esc(row.tavba || "—") + '</td><td class="material-history-quantity">' + esc(qty) + '</td><td>' + esc(row.osobni_cislo || "—") + '</td><td>' + esc(row.material_id ?? "—") + '</td></tr>';
+          const operation = String(row.operace || "—"), withdrawn = operation.toLocaleLowerCase("cs").includes("odebr");
+          return '<tr><td>' + esc(date) + '</td><td class="material-history-operation' + (withdrawn ? ' is-withdrawal' : '') + '">' + esc(operation) + '</td><td>' + esc(row.smkh || "—") + '</td><td>' + esc(row.tavba || "—") + '</td><td class="material-history-quantity">' + esc(qty) + '</td><td>' + esc(row.osobni_cislo || "—") + '</td><td>' + esc(row.material_id ?? "—") + '</td></tr>';
         }).join("") + '</tbody></table></div>';
       } catch (error) {
         status.textContent = "Historii materiálu se nepodařilo načíst: " + (error?.message || String(error));
