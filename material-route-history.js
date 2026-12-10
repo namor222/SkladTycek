@@ -82,8 +82,10 @@
       .product-drawing-link:hover{color:#075eb0}.product-drawing-link:disabled{opacity:.55;cursor:wait}
       .product-drawing-modal[hidden]{display:none!important}.product-drawing-modal{position:fixed;inset:0;z-index:1100;background:#f3f6f9}
       .product-drawing-dialog{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;background:#f3f6f9}
-      .product-drawing-head{position:absolute;z-index:2;top:0;left:0;right:0;height:52px;display:flex;align-items:center;justify-content:flex-end;padding:6px 12px;background:rgba(243,246,249,.96)}
+      .product-drawing-head{position:absolute;z-index:2;top:0;left:0;right:0;height:52px;display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:6px 12px;background:rgba(243,246,249,.96)}
       .product-drawing-back{min-height:40px;padding:0 16px;border:1px solid #d5e0ec;border-radius:10px;background:#fff;color:#10233e;font:inherit;font-weight:800;cursor:pointer}
+      .product-drawing-download{min-height:40px;display:inline-flex;align-items:center;padding:0 16px;border:1px solid #d5e0ec;border-radius:10px;background:#fff;color:#10233e;font:inherit;font-weight:800;text-decoration:none;cursor:pointer}
+      .product-drawing-download[hidden]{display:none!important}.product-drawing-download:hover,.product-drawing-back:hover{background:#f7fafc}
       .product-drawing-viewer{position:absolute;inset:52px 0 0;display:flex;flex-direction:column;align-items:center;gap:12px;overflow:auto;padding:12px;background:#f3f6f9}
       .product-drawing-viewer img{display:block;width:100%;height:100%;object-fit:contain}
       .product-drawing-viewer canvas{display:block;max-width:100%;height:auto;background:#fff;box-shadow:0 2px 10px rgba(16,35,62,.12)}
@@ -110,14 +112,17 @@
     drawingModal.id = "productDrawingModal";
     drawingModal.className = "product-drawing-modal";
     drawingModal.hidden = true;
-    drawingModal.innerHTML = '<section class="product-drawing-dialog" role="dialog" aria-modal="true" aria-label="Aktuální výkres"><header class="product-drawing-head"><button type="button" class="product-drawing-back">← Zpět</button></header><div class="product-drawing-viewer"></div></section>';
+    drawingModal.innerHTML = '<section class="product-drawing-dialog" role="dialog" aria-modal="true" aria-label="Dokument"><header class="product-drawing-head"><a class="product-drawing-download" hidden>↓ Stáhnout A-test</a><button type="button" class="product-drawing-back">← Zpět</button></header><div class="product-drawing-viewer"></div></section>';
     document.body.append(drawingModal);
     const drawingViewer = drawingModal.querySelector(".product-drawing-viewer");
+    const downloadLink = drawingModal.querySelector(".product-drawing-download");
+    const clearDownload = () => { downloadLink.hidden = true; downloadLink.removeAttribute("href"); downloadLink.removeAttribute("download"); };
     let drawingLastFocus = null;
     const closeDrawing = () => {
       if (drawingModal.hidden) return;
       drawingModal.hidden = true;
       drawingViewer.replaceChildren();
+      clearDownload();
       document.body.style.overflow = "";
       if (drawingLastFocus?.isConnected) drawingLastFocus.focus();
       drawingLastFocus = null;
@@ -131,6 +136,7 @@
         event.stopImmediatePropagation();
         const heat = heatButton.getAttribute("data-material-heat"), route = heatButton.getAttribute("data-material-route");
         heatButton.disabled = true;
+        clearDownload();
         drawingLastFocus = heatButton;
         drawingViewer.innerHTML = '<p class="product-drawing-error">Načítám A-test tavby…</p>';
         drawingModal.hidden = false;
@@ -147,6 +153,13 @@
             if (!file?.url || !["application/pdf","image/jpeg","image/png","image/webp"].includes(file.mime)) throw new Error("A-test má nepodporovaný formát.");
             const url = new URL(file.url);
             if (url.origin !== new URL("https://gmawlmsizglrnjmjegmx.supabase.co").origin || !url.pathname.includes("/storage/v1/object/sign/atesty/")) throw new Error("Adresa A-testu není platná.");
+            if (file.download_url && downloadLink.hidden) {
+              const downloadUrl = new URL(file.download_url);
+              if (downloadUrl.origin !== new URL("https://gmawlmsizglrnjmjegmx.supabase.co").origin || !downloadUrl.pathname.includes("/storage/v1/object/sign/atesty/")) throw new Error("Adresa pro stažení A-testu není platná.");
+              downloadLink.href = file.download_url;
+              downloadLink.download = String(file.cesta || "atest").split("/").pop() || "atest";
+              downloadLink.hidden = false;
+            }
             if (file.mime === "application/pdf") await renderPdfDrawing(file.url,drawingViewer);
             else { const image=document.createElement("img"); image.src=file.url; image.alt="A-test tavby "+heat; drawingViewer.append(image); }
           }
@@ -160,6 +173,7 @@
       if (!button) return;
       const number = button.getAttribute("data-product-drawing");
       button.disabled = true;
+      clearDownload();
       drawingLastFocus = button;
       drawingViewer.innerHTML = '<p class="product-drawing-error">Načítám aktuální výkres…</p>';
       drawingModal.hidden = false;
