@@ -10,8 +10,8 @@
 
   function secureRead(route) {
     return (async () => {
-      const {pair, key} = await window.browserKey();
-      const {data: challenge, error: challengeError} = await window.supabaseClient.functions.invoke("schvalovani-prohlizecu", {body:{akce:"vyzva",verejny_klic:key}});
+      const {pair, key} = await browserKey();
+      const {data: challenge, error: challengeError} = await supabaseClient.functions.invoke("schvalovani-prohlizecu", {body:{akce:"vyzva",verejny_klic:key}});
       if (challengeError || !challenge?.vyzva || !challenge?.vyzva_id) throw new Error("Nepodařilo se získat bezpečnostní výzvu.");
       const command = {akce:"cteni-historie-materialu-pruvodky",metoda:"POST",cesta:"/functions/v1/vyrobky-operacni-bezpecne",parametry:{pruvodka:route}};
       const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(command)));
@@ -19,7 +19,7 @@
       const signature = await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},pair.privateKey,new TextEncoder().encode(challenge.vyzva + ":vyrobky-operacni-bezpecne:v1:" + fingerprint));
       const bytes = String.fromCharCode(...new Uint8Array(signature));
       const podpis = btoa(bytes).replaceAll("+","-").replaceAll("/","_").replace(/=+$/g,"");
-      const {data,error} = await window.supabaseClient.functions.invoke("vyrobky-operacni-bezpecne", {body:{...command,verejny_klic:key,vyzva_id:challenge.vyzva_id,podpis}});
+      const {data,error} = await supabaseClient.functions.invoke("vyrobky-operacni-bezpecne", {body:{...command,verejny_klic:key,vyzva_id:challenge.vyzva_id,podpis}});
       if (error) {
         let message = data?.chyba;
         if (!message && error.context) { try { message = (await error.context.json())?.chyba; } catch {} }
