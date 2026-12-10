@@ -128,6 +128,7 @@
     document.addEventListener("click", async event => {
       const heatButton = event.target.closest("[data-material-heat]");
       if (heatButton) {
+        event.stopImmediatePropagation();
         const heat = heatButton.getAttribute("data-material-heat"), route = heatButton.getAttribute("data-material-route");
         heatButton.disabled = true;
         drawingLastFocus = heatButton;
