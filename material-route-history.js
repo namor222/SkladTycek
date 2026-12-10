@@ -14,6 +14,13 @@
     return '<button type="button" class="product-drawing-link" data-product-drawing="' + esc(drawing) + '" aria-label="Otevřít aktuální výkres ' + esc(drawing) + '" title="Otevřít aktuální výkres">' + esc(drawing) + '</button>';
   };
 
+  window.materialHeatLink = (value, route) => {
+    const heat = String(value ?? "").trim();
+    const pruvodka = String(route ?? "").trim();
+    if (!heat || heat === "—" || !pruvodka) return esc(heat || "—");
+    return heat.split(",").map(item => item.trim()).filter(Boolean).map(item => '<button type="button" class="product-drawing-link" data-material-heat="' + esc(item) + '" data-material-route="' + esc(pruvodka) + '" aria-label="Otevřít A-test pro tavbu ' + esc(item) + ' a průvodku ' + esc(pruvodka) + '" title="Otevřít A-test materiálu">' + esc(item) + '</button>').join(", ");
+  };
+
   function secureRead(route) {
     return (async () => {
       const {pair, key} = await browserKey();
@@ -119,6 +126,35 @@
     drawingModal.addEventListener("click", event => { if (event.target === drawingModal) closeDrawing(); });
     document.addEventListener("keydown", event => { if (event.key === "Escape") closeDrawing(); });
     document.addEventListener("click", async event => {
+      const heatButton = event.target.closest("[data-material-heat]");
+      if (heatButton) {
+        const heat = heatButton.getAttribute("data-material-heat"), route = heatButton.getAttribute("data-material-route");
+        heatButton.disabled = true;
+        drawingLastFocus = heatButton;
+        drawingViewer.innerHTML = '<p class="product-drawing-error">Načítám A-test tavby…</p>';
+        drawingModal.hidden = false;
+        document.body.style.overflow = "hidden";
+        drawingModal.querySelector(".product-drawing-back").focus();
+        try {
+          const files = await secureAtestRead(route, heat);
+          drawingViewer.replaceChildren();
+          if (!files.length) {
+            drawingViewer.innerHTML = '<p class="product-drawing-error"></p>';
+            drawingViewer.querySelector(".product-drawing-error").textContent = "K tavbě " + heat + " a průvodce " + route + " není uložený A-test.";
+          }
+          for (const file of files) {
+            if (!file?.url || !["application/pdf","image/jpeg","image/png","image/webp"].includes(file.mime)) throw new Error("A-test má nepodporovaný formát.");
+            const url = new URL(file.url);
+            if (url.origin !== new URL("https://gmawlmsizglrnjmjegmx.supabase.co").origin || !url.pathname.includes("/storage/v1/object/sign/atesty/")) throw new Error("Adresa A-testu není platná.");
+            if (file.mime === "application/pdf") await renderPdfDrawing(file.url,drawingViewer);
+            else { const image=document.createElement("img"); image.src=file.url; image.alt="A-test tavby "+heat; drawingViewer.append(image); }
+          }
+        } catch (error) {
+          drawingViewer.innerHTML = '<div class="product-drawing-error"></div>';
+          drawingViewer.querySelector(".product-drawing-error").textContent = error?.message || "A-test tavby nelze otevřít.";
+        } finally { heatButton.disabled = false; }
+        return;
+      }
       const button = event.target.closest("[data-product-drawing]");
       if (!button) return;
       const number = button.getAttribute("data-product-drawing");
@@ -186,6 +222,21 @@
     if(error){let message=data?.chyba;if(!message&&error.context){try{message=(await error.context.json())?.chyba}catch{}}throw new Error(message||"Načtení výkresu selhalo.");}
     if(data?.overeno!==true)throw new Error(data?.chyba||"Supabase výkres nepotvrdil.");
     return data.data;
+  }
+
+  async function secureAtestRead(route, heat) {
+    const {pair,key}=await browserKey();
+    const {data:challenge,error:challengeError}=await supabaseClient.functions.invoke("schvalovani-prohlizecu",{body:{akce:"vyzva",verejny_klic:key}});
+    if(challengeError||!challenge?.vyzva||!challenge?.vyzva_id)throw new Error("Nepodařilo se získat bezpečnostní výzvu.");
+    const command={akce:"otevrit-atesty-tavby",metoda:"POST",cesta:"/functions/v1/vyrobky-operacni-bezpecne",parametry:{pruvodka:route,tavba:heat}};
+    const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(command)));
+    const fingerprint=[...new Uint8Array(hash)].map(b=>b.toString(16).padStart(2,"0")).join("");
+    const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},pair.privateKey,new TextEncoder().encode(challenge.vyzva+":vyrobky-operacni-bezpecne:v1:"+fingerprint));
+    const bytes=String.fromCharCode(...new Uint8Array(signature)),podpis=btoa(bytes).replaceAll("+","-").replaceAll("/","_").replace(/=+$/g,"");
+    const {data,error}=await supabaseClient.functions.invoke("vyrobky-operacni-bezpecne",{body:{...command,verejny_klic:key,vyzva_id:challenge.vyzva_id,podpis}});
+    if(error){let message=data?.chyba;if(!message&&error.context){try{message=(await error.context.json())?.chyba}catch{}}throw new Error(message||"Načtení A-testu selhalo.");}
+    if(data?.overeno!==true||!Array.isArray(data.data?.soubory))throw new Error(data?.chyba||"Supabase nevrátil platné A-testy.");
+    return data.data.soubory;
   }
 
   async function renderPdfDrawing(url,viewer){
