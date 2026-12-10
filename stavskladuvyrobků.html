@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f3f6f9"><link rel="icon" type="image/x-icon" href="favicon.ico?v=20261208">
-<title>Stav skladu výrobků | KovoHladil</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="material-route-history.js?v=20261210d"></script>
+<title>Stav skladu výrobků | KovoHladil</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="material-route-history.js?v=20261210e"></script>
 <style>
 :root{--bg:#f3f6f9;--line:#d8e1e9;--text:#10233e;--muted:#687b90;--blue:#147fe5;--green:#13834b;--green-bg:#edf8f1;--orange:#b96800;--orange-bg:#fff6e8;--red:#b72f36;--red-bg:#fff0f0;--shadow:0 10px 24px rgba(18,43,69,.055)}
 *{box-sizing:border-box}body{display:none;margin:0;background:var(--bg);color:var(--text);font:14px/1.5 Arial,Helvetica,sans-serif}
@@ -112,7 +112,7 @@ async function checkManagement(){
 }
 supabaseClient.auth.onAuthStateChange(event=>{if(event==="SIGNED_OUT")window.location.replace("login.html")});
 
-const state={sarze:[],kooperace:[],pohyby:[],zastavene:[],operacniFronta:[],kooperacniBaliky:[]};
+const state={sarze:[],kooperace:[],pohyby:[],zastavene:[],operacniFronta:[],kooperacniBaliky:[],tavby:{}};
 const nf=new Intl.NumberFormat("cs-CZ");
 function esc(v){return String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#039;")}
 function ks(v){return nf.format(Number(v)||0)+" ks"}
@@ -182,13 +182,15 @@ function draw(){
  out.innerHTML=names.map(name=>{
   const rows=byDrawing.get(name).sort((a,b)=>(a.firstAt??Infinity)-(b.firstAt??Infinity)||a.pruvodka.localeCompare(b.pruvodka,"cs",{numeric:true}));
   const ready=rows.reduce((n,row)=>n+row.hotovo,0);
-  const tableRows=rows.map(row=>'<tr class="data-row"><td><span class="product">'+productDrawingLink(row.product)+'</span></td><td class="customer-drawing-placeholder">—</td><td class="name-placeholder">—</td><td><span class="batch">'+materialRouteLink(row.pruvodka)+'</span></td><td class="tapa-placeholder">—</td><td class="qty">'+esc(ks(row.odstredeni))+'</td><td class="qty">'+esc(ks(row.odmasteni))+'</td><td class="qty coop">'+esc(ks(row.kooperace))+'</td><td class="qty">'+esc(ks(row.prijem))+'</td><td class="qty ready">'+esc(ks(row.hotovo))+'</td><td class="qty '+(row.zastavene>0?"bad":"")+'">'+esc(ks(row.zastavene))+'</td></tr>').join("");
+   const tableRows=rows.map(row=>'<tr class="data-row"><td><span class="product">'+productDrawingLink(row.product)+'</span></td><td class="customer-drawing-placeholder">—</td><td class="name-placeholder">—</td><td><span class="batch">'+materialRouteLink(row.pruvodka)+'</span></td><td class="tavba-value">'+esc(state.tavby[String(row.pruvodka).trim()]||"—")+'</td><td class="qty">'+esc(ks(row.odstredeni))+'</td><td class="qty">'+esc(ks(row.odmasteni))+'</td><td class="qty coop">'+esc(ks(row.kooperace))+'</td><td class="qty">'+esc(ks(row.prijem))+'</td><td class="qty ready">'+esc(ks(row.hotovo))+'</td><td class="qty '+(row.zastavene>0?"bad":"")+'">'+esc(ks(row.zastavene))+'</td></tr>').join("");
   return '<section class="group"><div class="group-head"><h2>'+esc(name)+'</h2><span>Hotové k expedici: '+esc(ks(ready))+'</span></div><div class="table-wrap"><table><thead><tr><th>VÝKRES</th><th>VÝKRES ZÁKAZNÍKA</th><th>NÁZEV</th><th>PRŮVODKA</th><th>TAVBA</th><th>ODSTŘEDĚNÍ</th><th>ODMAŠTĚNÍ</th><th>KOOPERACE</th><th>PŘÍJEM</th><th>HOTOVÉ K EXPEDICI</th><th>ZASTAVENÉ</th></tr></thead><tbody>'+tableRows+'</tbody></table></div></section>';
  }).join("");
 }
 async function loadStatus(){
  const result=await secureRead();
  state.sarze=result.sarze;state.kooperace=result.kooperace;state.pohyby=result.pohyby;state.zastavene=result.zastavene;state.operacniFronta=result.operacniFronta;state.kooperacniBaliky=result.kooperacniBaliky;
+ const routes=[...new Set([...state.sarze.map(x=>x.zakazka),...state.operacniFronta.map(x=>x.pruvodka),...state.kooperacniBaliky.map(x=>x.pruvodka),...state.zastavene.map(x=>x.pruvodka)].map(x=>String(x??"").trim()).filter(Boolean))];
+ try{state.tavby=await window.loadMaterialHeats(routes)}catch(error){state.tavby={};const message=document.getElementById("accessMessage");message.textContent="Tavby z historie materiálu se nepodařilo načíst: "+(error?.message||String(error));message.classList.remove("hidden")}
  document.getElementById("loading").classList.add("hidden");draw();
 }
 document.getElementById("filterProduct").addEventListener("input",draw);
