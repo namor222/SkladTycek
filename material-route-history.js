@@ -36,6 +36,35 @@
     })();
   }
 
+  async function secureHeatRead(routes) {
+    const {pair,key}=await browserKey();
+    const {data:challenge,error:challengeError}=await supabaseClient.functions.invoke("schvalovani-prohlizecu",{body:{akce:"vyzva",verejny_klic:key}});
+    if(challengeError||!challenge?.vyzva||!challenge?.vyzva_id)throw new Error("Nepodařilo se získat bezpečnostní výzvu.");
+    const command={akce:"cteni-taveb-pruvodek",metoda:"POST",cesta:"/functions/v1/vyrobky-operacni-bezpecne",parametry:{pruvodky:routes}};
+    const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(command)));
+    const fingerprint=[...new Uint8Array(hash)].map(b=>b.toString(16).padStart(2,"0")).join("");
+    const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},pair.privateKey,new TextEncoder().encode(challenge.vyzva+":vyrobky-operacni-bezpecne:v1:"+fingerprint));
+    const bytes=String.fromCharCode(...new Uint8Array(signature)),podpis=btoa(bytes).replaceAll("+","-").replaceAll("/","_").replace(/=+$/g,"");
+    const {data,error}=await supabaseClient.functions.invoke("vyrobky-operacni-bezpecne",{body:{...command,verejny_klic:key,vyzva_id:challenge.vyzva_id,podpis}});
+    if(error){let message=data?.chyba;if(!message&&error.context){try{message=(await error.context.json())?.chyba}catch{}}throw new Error(message||"Načtení tavby podle průvodky selhalo.");}
+    if(data?.overeno!==true||!Array.isArray(data.data?.historie))throw new Error(data?.chyba||"Supabase nevrátil platné tavby.");
+    return data.data.historie;
+  }
+
+  window.loadMaterialHeats = async routes => {
+    const unique=[...new Set((routes||[]).map(route=>String(route??"").trim()).filter(Boolean))],result={};
+    for(let offset=0;offset<unique.length;offset+=50){
+      const batch=unique.slice(offset,offset+50),history=await secureHeatRead(batch),byRoute=new Map();
+      history.forEach(row=>{const route=String(row.pruvodka??"").trim();if(!route||!row.tavba)return;if(!byRoute.has(route))byRoute.set(route,[]);byRoute.get(route).push(row);});
+      const normalize=value=>String(value??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("cs");
+      batch.forEach(route=>{
+        const rows=byRoute.get(route)||[],withdrawals=rows.filter(row=>normalize(row.operace).includes("odebr")),source=withdrawals.length?withdrawals:rows;
+        result[route]=[...new Set(source.map(row=>String(row.tavba??"").trim()).filter(Boolean))].join(", ")||"—";
+      });
+    }
+    return result;
+  };
+
   function init() {
     if (document.getElementById("materialRouteHistoryDialog")) return;
     const style = document.createElement("style");
