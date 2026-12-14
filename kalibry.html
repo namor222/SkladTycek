@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f4f7fb">
+<title>Kalibry | KovoHladil</title>
+<link rel="icon" href="./favicon.ico?v=20261130b">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--bg:#f4f7fb;--line:#dfe7f0;--text:#071a38;--muted:#6f8097}
+*{box-sizing:border-box}
+body{display:none;margin:0;min-height:100vh;background:var(--bg);color:var(--text);font-family:Arial,Helvetica,sans-serif;padding:24px 28px 38px}
+header{width:min(1200px,100%);min-height:74px;margin:0 auto 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px}
+h1{font-size:32px;font-weight:800;margin:0}
+.back{min-height:44px;padding:0 18px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #d6e0eb;border-radius:10px;background:white;color:var(--text);font-weight:800;font-size:15px;text-decoration:none}
+.back:hover{background:#edf5ff;border-color:#b8d4ef}
+main{width:min(1200px,100%);margin:auto}
+.empty{padding:22px 24px;border:1px solid var(--line);border-radius:14px;background:white;color:var(--muted);font-size:15px;line-height:1.55}
+@media(max-width:680px){body{padding:12px 10px 28px}header{min-height:58px;margin-bottom:12px}h1{font-size:22px}.back{min-height:40px;padding:0 12px;font-size:13px}}
+</style>
+</head>
+<body>
+<header><h1>Kalibry</h1><a class="back" href="technologie.html">← Zpět</a></header>
+<main><p class="empty">Evidence kalibrů bude doplněna později.</p></main>
+<script>
+const SUPABASE_URL="https://gmawlmsizglrnjmjegmx.supabase.co";
+const SUPABASE_KEY="sb_publishable_vR83XyBMZWGM5r7pf8GizA_AWRmgM9i";
+const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+function otevriDatabaziProhlizece(){return new Promise((resolve,reject)=>{const request=indexedDB.open("kovohladil-prohlizec",1);request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains("klice"))request.result.createObjectStore("klice")};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error)})}
+async function nactiExistujiciKlic(){if(!window.isSecureContext||!crypto.subtle||!window.indexedDB)throw new Error("Prohlížeč nepodporuje bezpečné ověření.");const db=await otevriDatabaziProhlizece();try{const pair=await new Promise((resolve,reject)=>{const tx=db.transaction("klice","readonly"),request=tx.objectStore("klice").get("identita");request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error)});if(!pair?.privateKey||!pair?.publicKey)throw new Error("V tomto prohlížeči není uložen schválený klíč.");const jwk=await crypto.subtle.exportKey("jwk",pair.publicKey);return{pair,verejnyKlic:{kty:"EC",crv:"P-256",x:jwk.x,y:jwk.y}}}finally{db.close()}}
+function kodujBase64url(buffer){let value="";for(const byte of new Uint8Array(buffer))value+=String.fromCharCode(byte);return btoa(value).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"")}
+async function zavolejSchvalovani(body){const{data,error}=await supabaseClient.functions.invoke("schvalovani-prohlizecu",{body});if(error)throw error;if(data?.chyba)throw new Error(data.chyba);return data}
+async function overPristup(){const{data:sessionResult,error:sessionError}=await supabaseClient.auth.getSession();if(sessionError||!sessionResult.session){location.replace("login.html");return}const{data:userResult,error:userError}=await supabaseClient.auth.getUser();if(userError||!userResult?.user||userResult.user.id!==sessionResult.session.user.id){location.replace("login.html");return}const{pair,verejnyKlic}=await nactiExistujiciKlic();const challenge=await zavolejSchvalovani({akce:"vyzva",verejny_klic:verejnyKlic});if(typeof challenge?.vyzva!=="string"||!challenge?.vyzva_id)throw new Error("Server nevrátil platnou výzvu.");const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},pair.privateKey,new TextEncoder().encode(challenge.vyzva));const approved=await zavolejSchvalovani({akce:"overit",verejny_klic:verejnyKlic,vyzva_id:challenge.vyzva_id,podpis:kodujBase64url(signature)});if(approved?.overeno!==true)throw new Error("Prohlížeč není schválený.");const{data:profile,error:roleError}=await supabaseClient.from("uzivatele").select("role").eq("user_id",userResult.user.id).maybeSingle();if(roleError||!["vedeni","technologie"].includes(profile?.role??"")){location.replace("index.html");return}document.body.style.display="block"}
+supabaseClient.auth.onAuthStateChange(event=>{if(event==="SIGNED_OUT")location.replace("login.html")});
+overPristup().catch(error=>{console.warn("Přístup ke kalibrům zamítnut:",error);location.replace("login.html")});
+</script>
+</body>
+</html>
+
