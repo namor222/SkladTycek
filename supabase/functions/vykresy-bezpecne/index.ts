@@ -89,7 +89,7 @@ Deno.serve(async (req: Request) => {
     const data = body as Record<string, unknown>;
     const a=data.akce;
     const par=data.parametry as Record<string,unknown>;
-    if(data.metoda!=="POST" || data.cesta!=="/functions/v1/vykresy-bezpecne" || !["seznam","slozka","nahrat","nova_slozka","archiv","archivni_soubor","nastavit_revizi","nastavit_aktualni","odstranit_aktualni","odstranit_verzi","usporadat_revizni_slozky"].includes(String(a))) return odpoved({chyba:"Nepovolena operace."},403);
+    if(data.metoda!=="POST" || data.cesta!=="/functions/v1/vykresy-bezpecne" || !["seznam","slozka","nahrat","nova_slozka","archiv","archivni_soubor","nastavit_revizi","nastavit_aktualni","odstranit_aktualni","odstranit_verzi","usporadat_revizni_slozky","upravit_metadata"].includes(String(a))) return odpoved({chyba:"Nepovolena operace."},403);
     if(a==="seznam" ? par!==null : !par || typeof par!=="object" || typeof par.cislo!=="string" || !/^[0-9]{5}$/.test(par.cislo)) return odpoved({chyba:"Neplatne parametry."},400);
     if (!platnyVerejnyKlic(data.verejny_klic)) return odpoved({ chyba: "Neplatny verejny klic." }, 400);
     const verejnyKlic = {
@@ -141,11 +141,19 @@ Deno.serve(async (req: Request) => {
       if(roleError||!["vedeni","technologie"].includes(profil?.role??"")) return odpoved({chyba:"Pouze vedeni nebo technologie."},403);
       const bucket=admin.storage.from("vykresy");
       if(a==="seznam"){
-        const {data:rows,error}=await admin.from("vykresy_slozky").select("cislo").order("cislo").limit(10000);
+        const {data:rows,error}=await admin.from("vykresy_slozky").select("cislo,nazev,cislo_vykresu_zakaznika").order("cislo").limit(10000);
         if(error)return odpoved({chyba:"Nelze nacist slozky."},500);
         return odpoved({overeno:true,data:rows});
       }
       const cislo=String(par.cislo);
+      if(a==="upravit_metadata"){
+        if(typeof par.nazev!=="string"||typeof par.cislo_vykresu_zakaznika!=="string")return odpoved({chyba:"Vyplnte platne udaje slozky."},400);
+        const nazev=par.nazev.trim(),cisloVykresuZakaznika=par.cislo_vykresu_zakaznika.trim();
+        if(nazev.length>160||cisloVykresuZakaznika.length>100||/[\u0000-\u001f\u007f]/.test(nazev+cisloVykresuZakaznika))return odpoved({chyba:"Udaje jsou prilis dlouhe nebo obsahuji nepovolene znaky."},400);
+        const {data:saved,error}=await admin.from("vykresy_slozky").update({nazev,cislo_vykresu_zakaznika:cisloVykresuZakaznika}).eq("cislo",cislo).select("cislo,nazev,cislo_vykresu_zakaznika").single();
+        if(error||!saved)return odpoved({chyba:"Udaje slozky nelze ulozit."},500);
+        return odpoved({overeno:true,data:saved});
+      }
       if(a==="nova_slozka"){
         const {error}=await admin.from("vykresy_slozky").insert({cislo});
         if(error)return odpoved({chyba:error.code==="23505"?"Slozka jiz existuje.":"Slozku nelze vytvorit."},409);
@@ -310,4 +318,5 @@ Deno.serve(async (req: Request) => {
     } catch {return odpoved({chyba:"Operace selhala."},400);}
   } catch {return odpoved({chyba:"Neplatny pozadavek."},400);}
 });
+
 
