@@ -158,9 +158,9 @@ Deno.serve(async (req: Request) => {
       const cislo=String(par.cislo);
       if(a==="nastavit_vyrobu"){
         if(profil.role!=="vedeni")return odpoved({chyba:"Postup výroby může spravovat pouze vedení."},403);
-        const weight=par.hmotnost_kg,operations=par.operace,coopId=par.kooperace_typ_id;
-        if(!(weight===null||(typeof weight==="number"&&Number.isFinite(weight)&&weight>0&&weight<=1000000&&Number.isInteger(weight*1000000)))||!Array.isArray(operations)||operations.length<1||operations.length>3||operations.some(x=>!['odstredeni','odmasteni','kooperace'].includes(x))||new Set(operations).size!==operations.length||!(coopId===null||(Number.isSafeInteger(coopId)&&coopId>0))||(operations.includes('kooperace')!==(coopId!==null)))return odpoved({chyba:"Zkontrolujte hmotnost, operace a zvolený typ kooperace."},400);
-        const {data:saved,error}=await admin.rpc("vykres_slozku_nastavit_vyrobu",{p_user_id:userId,p_cislo:cislo,p_hmotnost_kg:weight,p_operace:operations,p_kooperace_typ_id:coopId});
+        const weight=par.hmotnost_kg,operations=par.operace,coopIds=par.kooperace_typy;
+        if(!(weight===null||(typeof weight==="number"&&Number.isFinite(weight)&&weight>0&&weight<=1000000&&Number.isInteger(weight*1000000)))||!Array.isArray(operations)||operations.length<1||operations.length>50||operations.some(x=>!['odstredeni','odmasteni','kooperace'].includes(x))||!Array.isArray(coopIds)||coopIds.some(id=>!Number.isSafeInteger(id)||id<=0)||operations.filter(x=>x==='kooperace').length!==coopIds.length)return odpoved({chyba:"Zkontrolujte hmotnost, operace a vybrané kooperace."},400);
+        const {data:saved,error}=await admin.rpc("vykres_slozku_nastavit_vyrobu_v2",{p_user_id:userId,p_cislo:cislo,p_hmotnost_kg:weight,p_operace:operations,p_kooperace_typy:coopIds});
         if(error)return odpoved({chyba:error.message||"Nastavení výroby nelze uložit."},400);
         return odpoved({overeno:true,data:saved});
       }
