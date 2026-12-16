@@ -89,8 +89,8 @@ Deno.serve(async (req: Request) => {
     const data = body as Record<string, unknown>;
     const a=data.akce;
     const par=data.parametry as Record<string,unknown>;
-    if(data.metoda!=="POST" || data.cesta!=="/functions/v1/vykresy-bezpecne" || !["seznam","slozka","nahrat","nova_slozka","archiv","archivni_soubor","nastavit_revizi","nastavit_aktualni","odstranit_aktualni","odstranit_verzi","usporadat_revizni_slozky","upravit_metadata"].includes(String(a))) return odpoved({chyba:"Nepovolena operace."},403);
-    if(a==="seznam" ? par!==null : !par || typeof par!=="object" || typeof par.cislo!=="string" || !/^[0-9]{5}$/.test(par.cislo)) return odpoved({chyba:"Neplatne parametry."},400);
+    if(data.metoda!=="POST" || data.cesta!=="/functions/v1/vykresy-bezpecne" || !["seznam","seznam_nastaveni","nastavit_vyrobu","slozka","nahrat","nova_slozka","archiv","archivni_soubor","nastavit_revizi","nastavit_aktualni","odstranit_aktualni","odstranit_verzi","usporadat_revizni_slozky","upravit_metadata"].includes(String(a))) return odpoved({chyba:"Nepovolena operace."},403);
+    if(a==="seznam"||a==="seznam_nastaveni" ? par!==null : !par || typeof par!=="object" || typeof par.cislo!=="string" || !/^[0-9]{5}$/.test(par.cislo)) return odpoved({chyba:"Neplatne parametry."},400);
     if (!platnyVerejnyKlic(data.verejny_klic)) return odpoved({ chyba: "Neplatny verejny klic." }, 400);
     const verejnyKlic = {
       kty: "EC", crv: "P-256", x: data.verejny_klic.x, y: data.verejny_klic.y,
@@ -141,12 +141,29 @@ Deno.serve(async (req: Request) => {
       if(roleError||!["vedeni","technologie"].includes(profil?.role??"")) return odpoved({chyba:"Pouze vedeni nebo technologie."},403);
       const bucket=admin.storage.from("vykresy");
       if(a==="seznam"){
-        const sloupce=profil.role==="vedeni"?"cislo,nazev,cislo_vykresu_zakaznika,material":"cislo";
+        const sloupce=profil.role==="vedeni"?"cislo,nazev,cislo_vykresu_zakaznika,material,hmotnost_kg":"cislo";
         const {data:rows,error}=await admin.from("vykresy_slozky").select(sloupce).order("cislo").limit(10000);
         if(error)return odpoved({chyba:"Nelze nacist slozky."},500);
         return odpoved({overeno:true,data:rows});
       }
+      if(a==="seznam_nastaveni"){
+        if(profil.role!=="vedeni")return odpoved({chyba:"Nastavení výroby může zobrazit pouze vedení."},403);
+        const [{data:trasy,error:routeError},{data:kooperace,error:coopError}]=await Promise.all([
+          admin.from("sklad_vyrobku_operacni_trasy").select("cislo_vykresu,poradi,operace,nazev_kroku").order("cislo_vykresu").order("poradi"),
+          admin.from("sklad_vyrobku_kooperacni_typy").select("id,nazev").eq("aktivni",true).order("poradi").order("nazev"),
+        ]);
+        if(routeError||coopError)return odpoved({chyba:"Nastavení výrobních tras nelze načíst."},500);
+        return odpoved({overeno:true,data:{trasy:trasy||[],kooperace:kooperace||[]}});
+      }
       const cislo=String(par.cislo);
+      if(a==="nastavit_vyrobu"){
+        if(profil.role!=="vedeni")return odpoved({chyba:"Postup výroby může spravovat pouze vedení."},403);
+        const weight=par.hmotnost_kg,operations=par.operace,coopId=par.kooperace_typ_id;
+        if(!(weight===null||(typeof weight==="number"&&Number.isFinite(weight)&&weight>0&&weight<=1000000&&Number.isInteger(weight*1000000)))||!Array.isArray(operations)||operations.length<1||operations.length>3||operations.some(x=>!['odstredeni','odmasteni','kooperace'].includes(x))||new Set(operations).size!==operations.length||!(coopId===null||(Number.isSafeInteger(coopId)&&coopId>0))||(operations.includes('kooperace')!==(coopId!==null)))return odpoved({chyba:"Zkontrolujte hmotnost, operace a zvolený typ kooperace."},400);
+        const {data:saved,error}=await admin.rpc("vykres_slozku_nastavit_vyrobu",{p_user_id:userId,p_cislo:cislo,p_hmotnost_kg:weight,p_operace:operations,p_kooperace_typ_id:coopId});
+        if(error)return odpoved({chyba:error.message||"Nastavení výroby nelze uložit."},400);
+        return odpoved({overeno:true,data:saved});
+      }
       if(a==="upravit_metadata"){
         if(profil.role!=="vedeni")return odpoved({chyba:"Udaje vykresu muze spravovat pouze vedeni."},403);
         if(typeof par.nazev!=="string"||typeof par.cislo_vykresu_zakaznika!=="string"||typeof par.material!=="string")return odpoved({chyba:"Vyplnte platne udaje slozky."},400);
