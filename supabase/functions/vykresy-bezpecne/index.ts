@@ -141,16 +141,18 @@ Deno.serve(async (req: Request) => {
       if(roleError||!["vedeni","technologie"].includes(profil?.role??"")) return odpoved({chyba:"Pouze vedeni nebo technologie."},403);
       const bucket=admin.storage.from("vykresy");
       if(a==="seznam"){
-        const {data:rows,error}=await admin.from("vykresy_slozky").select("cislo,nazev,cislo_vykresu_zakaznika").order("cislo").limit(10000);
+        const sloupce=profil.role==="vedeni"?"cislo,nazev,cislo_vykresu_zakaznika,material":"cislo";
+        const {data:rows,error}=await admin.from("vykresy_slozky").select(sloupce).order("cislo").limit(10000);
         if(error)return odpoved({chyba:"Nelze nacist slozky."},500);
         return odpoved({overeno:true,data:rows});
       }
       const cislo=String(par.cislo);
       if(a==="upravit_metadata"){
-        if(typeof par.nazev!=="string"||typeof par.cislo_vykresu_zakaznika!=="string")return odpoved({chyba:"Vyplnte platne udaje slozky."},400);
-        const nazev=par.nazev.trim(),cisloVykresuZakaznika=par.cislo_vykresu_zakaznika.trim();
-        if(nazev.length>160||cisloVykresuZakaznika.length>100||/[\u0000-\u001f\u007f]/.test(nazev+cisloVykresuZakaznika))return odpoved({chyba:"Udaje jsou prilis dlouhe nebo obsahuji nepovolene znaky."},400);
-        const {data:saved,error}=await admin.from("vykresy_slozky").update({nazev,cislo_vykresu_zakaznika:cisloVykresuZakaznika}).eq("cislo",cislo).select("cislo,nazev,cislo_vykresu_zakaznika").single();
+        if(profil.role!=="vedeni")return odpoved({chyba:"Udaje vykresu muze spravovat pouze vedeni."},403);
+        if(typeof par.nazev!=="string"||typeof par.cislo_vykresu_zakaznika!=="string"||typeof par.material!=="string")return odpoved({chyba:"Vyplnte platne udaje slozky."},400);
+        const nazev=par.nazev.trim(),cisloVykresuZakaznika=par.cislo_vykresu_zakaznika.trim(),material=par.material.trim();
+        if(nazev.length>160||cisloVykresuZakaznika.length>100||material.length>160||/[\u0000-\u001f\u007f]/.test(nazev+cisloVykresuZakaznika+material))return odpoved({chyba:"Udaje jsou prilis dlouhe nebo obsahuji nepovolene znaky."},400);
+        const {data:saved,error}=await admin.from("vykresy_slozky").update({nazev,cislo_vykresu_zakaznika:cisloVykresuZakaznika,material}).eq("cislo",cislo).select("cislo,nazev,cislo_vykresu_zakaznika,material").single();
         if(error||!saved)return odpoved({chyba:"Udaje slozky nelze ulozit."},500);
         return odpoved({overeno:true,data:saved});
       }
