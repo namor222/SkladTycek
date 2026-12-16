@@ -165,7 +165,10 @@ Deno.serve(async (req: Request) => {
         vsechnyRadky(admin, "sklad_vyrobku_operacni_fronta", "vytvoreno_at"),
         vsechnyRadky(admin, "sklad_vyrobku_kooperacni_balicky", "vytvoreno_at"),
       ]);
-      return odpoved({ overeno: true, data: { sarze, kooperace, pohyby, zastavene, operacniFronta, kooperacniBaliky: baliky } });
+      const { data: vykresy, error: chybaVykresu } = await admin.from("vykresy_slozky")
+        .select("cislo,nazev,cislo_vykresu_zakaznika").order("cislo").limit(10000);
+      if (chybaVykresu) return odpoved({ chyba: "Metadata výkresů se nepodařilo načíst." }, 500);
+      return odpoved({ overeno: true, data: { sarze, kooperace, pohyby, zastavene, operacniFronta, kooperacniBaliky: baliky, vykresy: vykresy ?? [] } });
     }
   if (data.akce === "sarze-nova") {
       const p = data.parametry as Record<string, unknown>;
