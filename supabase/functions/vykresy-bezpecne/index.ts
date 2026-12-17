@@ -172,7 +172,9 @@ Deno.serve(async (req: Request) => {
           const batch=num(offer.ks_davka),price=num(offer.cena_kc_ks),fx=num(r.kurz_kc_za_eur);
           const length=num(mat.delka_mm),allowance=num(mat.pridavek_mm),barEnd=num(mat.konec_tyce_mm);
           const barWeight=num(mat.vaha_tyce_kg),netWeight=num(mat.cista_vaha_kg),materialRate=num(mat.cena_kc_kg),scrapRate=num(mat.cena_trisek_kc_kg);
-          const pieces=length!==null&&allowance!==null&&barEnd!==null&&length+allowance>0&&barEnd<3000?Math.floor((3000-barEnd)/(length+allowance)):null;
+          const facing=num(mat.zacisteni_tyce_mm)??0;
+          const usableLength=barEnd!==null?3000-barEnd-facing:null;
+          const pieces=length!==null&&allowance!==null&&usableLength!==null&&length+allowance>0&&usableLength>=0?Math.floor(usableLength/(length+allowance)):null;
           const grossWeight=pieces&&barWeight!==null?barWeight/pieces:null;
           const wasteWeight=grossWeight!==null&&netWeight!==null?grossWeight-netWeight:null;
           const machine=String(prod.stroj??"");
@@ -203,7 +205,7 @@ Deno.serve(async (req: Request) => {
             hmotnost_odpadu_kg:round(wasteWeight),
             naklady_kc_ks:{serizeni:round(setupCost),stroj:round(machineCost),odstredeni:round(centrifugeCost),prani:round(washCost),material:round(materialCost),kooperace:round(coopCost),doprava_kooperace:round(transportCost),zapoctene_trisky:round(scrapCredit),kalkulace:round(total)},
             pravidla:{
-              kusu_z_tycky_3m:"FLOOR((3000 − konec tyče) / (délka kusu + přídavek))",
+              kusu_z_tycky_3m:"FLOOR((3000 − konec tyče − začištění tyče) / (délka kusu + přídavek))",
               hruba_vaha_kg:"Váha tyče / počet kusů z tyče",
               hmotnost_odpadu_kg:"Hrubá váha jednoho kusu − čistá váha jednoho kusu",
               cena_eur_ks:"Cena v Kč / kurz Kč za EUR",
@@ -232,7 +234,7 @@ Deno.serve(async (req: Request) => {
         if(groups.some(g=>!d[g]||typeof d[g]!=="object"||Array.isArray(d[g]))||!Array.isArray(d.kooperace)||d.kooperace.length>5)return odpoved({chyba:"Zkontrolujte všechny části údajů."},400);
         const textFields:Record<string,string[]>={nabidka:["datum_pop","plati_do","termin_vyroby","cislo_nabidky","zakaznik_kod","rok","poradi","data_zakaznik"],vyroba:["stroj","opracovani"],material:["polozka","nazev"],baleni:["typ_klt_vyroba","typ_klt_expedice"]};
         for(const [g,keys] of Object.entries(textFields)){const o=d[g] as Record<string,unknown>;for(const k of keys)if(!normalizeText(o[k],240))return odpoved({chyba:"Textové údaje překračují povolenou délku."},400);}
-        const numFields:Record<string,string[]>={nabidka:["kusu_rok","ks_davka","cena_kc_ks"],vyroba:["serizeni_hod","cas_kusu_s","vzorky","odstredeni_ks_hod","prani_ks_hod","kusu_smena"],material:["rozmer_mm","cena_kc_kg","delka_mm","pridavek_mm","konec_tyce_mm","cista_vaha_kg","vaha_tyce_kg","cena_trisek_kc_kg","cena_koncu_tyce_kc_kg"],baleni:["kusu_klt_vyroba","vaha_klt_vyroba_kg","kusu_klt_expedice","vaha_klt_expedice_kg"]};
+        const numFields:Record<string,string[]>={nabidka:["kusu_rok","ks_davka","cena_kc_ks"],vyroba:["serizeni_hod","cas_kusu_s","vzorky","odstredeni_ks_hod","prani_ks_hod","kusu_smena"],material:["rozmer_mm","cena_kc_kg","delka_mm","pridavek_mm","konec_tyce_mm","zacisteni_tyce_mm","cista_vaha_kg","vaha_tyce_kg","cena_trisek_kc_kg","cena_koncu_tyce_kc_kg"],baleni:["kusu_klt_vyroba","vaha_klt_vyroba_kg","kusu_klt_expedice","vaha_klt_expedice_kg"]};
         for(const [g,keys] of Object.entries(numFields)){const o=d[g] as Record<string,unknown>;for(const k of keys)if(!validNumber(o[k],k.includes("vaha")||k.includes("kg")?1000000:100000000))return odpoved({chyba:"Číselné údaje musí být nezáporná čísla."},400);}
         const machines=["","0","10","20","32","KOO"];
         if(!machines.includes(String((d.vyroba as Record<string,unknown>).stroj)))return odpoved({chyba:"Vyberte platný stroj."},400);
@@ -264,7 +266,7 @@ Deno.serve(async (req: Request) => {
       if(a==="nova_slozka"){
         const {error}=await admin.from("vykresy_slozky").insert({cislo});
         if(error)return odpoved({chyba:error.code==="23505"?"Slozka jiz existuje.":"Slozku nelze vytvorit."},409);
-        const emptyData={nabidka:{datum_pop:null,plati_do:null,termin_vyroby:null,cislo_nabidky:null,zakaznik_kod:null,rok:null,poradi:null,cena_kc_ks:null,kusu_rok:null,ks_davka:null,data_zakaznik:null},vyroba:{stroj:"",serizeni_hod:null,cas_kusu_s:null,vzorky:null,opracovani:null,odstredeni_ks_hod:null,prani_ks_hod:null,kusu_smena:null},material:{polozka:null,rozmer_mm:null,nazev:null,cena_kc_kg:null,delka_mm:null,pridavek_mm:null,konec_tyce_mm:null,cista_vaha_kg:null,vaha_tyce_kg:null,cena_trisek_kc_kg:null,cena_koncu_tyce_kc_kg:null},baleni:{kusu_klt_vyroba:null,typ_klt_vyroba:null,vaha_klt_vyroba_kg:null,kusu_klt_expedice:null,typ_klt_expedice:null,vaha_klt_expedice_kg:null},kooperace:[]};
+        const emptyData={nabidka:{datum_pop:null,plati_do:null,termin_vyroby:null,cislo_nabidky:null,zakaznik_kod:null,rok:null,poradi:null,cena_kc_ks:null,kusu_rok:null,ks_davka:null,data_zakaznik:null},vyroba:{stroj:"",serizeni_hod:null,cas_kusu_s:null,vzorky:null,opracovani:null,odstredeni_ks_hod:null,prani_ks_hod:null,kusu_smena:null},material:{polozka:null,rozmer_mm:null,nazev:null,cena_kc_kg:null,delka_mm:null,pridavek_mm:null,konec_tyce_mm:null,zacisteni_tyce_mm:null,cista_vaha_kg:null,vaha_tyce_kg:null,cena_trisek_kc_kg:null,cena_koncu_tyce_kc_kg:null},baleni:{kusu_klt_vyroba:null,typ_klt_vyroba:null,vaha_klt_vyroba_kg:null,kusu_klt_expedice:null,typ_klt_expedice:null,vaha_klt_expedice_kg:null},kooperace:[]};
         const {error:detailError}=await admin.from("vykresy_slozky_udaje").insert({cislo,data:emptyData,vypocet:{},updated_by:userId});
         if(detailError){await admin.from("vykresy_slozky").delete().eq("cislo",cislo);return odpoved({chyba:"Slozku se nepodarilo inicializovat."},500);}
         return odpoved({overeno:true});
