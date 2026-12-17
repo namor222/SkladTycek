@@ -3,218 +3,28 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kalkulace | Objednávky</title>
-<link rel="icon" href="./favicon.ico?v=20261130b">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-:root{--bg:#f4f7fb;--line:#dfe7f0;--text:#071a38;--blue:#1688f5;--muted:#6f8097}
-*{box-sizing:border-box}
-body{display:none;margin:0;min-height:100vh;background:var(--bg);color:var(--text);font-family:Arial,Helvetica,sans-serif;padding:24px 28px 38px}
-header{width:min(1450px,100%);min-height:74px;margin:0 auto 18px;padding:0;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px}
-header h1{font-size:32px;font-weight:800;margin:0}
-.back{min-height:48px;padding:0 20px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #d6e0eb;border-radius:10px;background:white;color:var(--text);font-weight:800;font-size:15px;text-decoration:none}
-.back:hover{background:#edf5ff;border-color:#b8d4ef}
-main{width:min(1450px,100%);margin:auto}
-.intro{margin:0 0 23px;color:var(--muted);font-size:15px;line-height:1.6}
-.menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.tile{--accent:#1688ef;position:relative;display:grid;grid-template-columns:75px 1fr 34px;align-items:center;min-height:112px;padding:19px 22px 19px 27px;background:rgba(255,255,255,.94);border:1px solid #dce4ec;border-radius:9px;box-shadow:0 7px 22px rgba(24,45,72,.09);overflow:hidden;gap:0}
-.tile:before{content:"";position:absolute;top:0;left:0;width:6px;height:100%;background:var(--accent)}
-.tile .symbol{width:56px;height:56px;display:flex;align-items:center;justify-content:center;color:var(--accent)}
-.tile svg{width:46px;height:46px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
-.tile h2{font-size:19px;font-weight:800;margin:0 0 7px}
-.tile p{font-size:14px;color:var(--muted);line-height:1.45;margin:0}
-.tile .arrow{font-size:30px;color:#b7c5d4;justify-self:end}
-.status{display:inline-block;margin-top:9px;font-weight:800;font-size:11px;letter-spacing:.04em;color:#6f8097}
-@media(max-width:900px){body{padding:12px 10px 28px}header{min-height:58px;margin-bottom:12px}header h1{font-size:21px}.back{min-height:40px;padding:0 12px;font-size:13px}}
-@media(max-width:680px){.menu{grid-template-columns:1fr}.tile{grid-template-columns:62px 1fr 22px;padding:16px 15px 16px 20px}.tile .symbol{width:48px;height:48px}.tile svg{width:40px;height:40px}.tile h2{font-size:18px}}
-.tile{width:100%;text-align:left;cursor:pointer;color:inherit;font:inherit}.tile:hover{background:#edf5ff}form{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0}input{padding:12px;border:1px solid var(--line);border-radius:8px;max-width:100%}#preview img{max-width:100%;max-height:75vh;object-fit:contain}#preview a{display:inline-flex}button{cursor:pointer}.pdf-preview{display:block;width:100%;height:80vh;min-height:400px;border:1px solid var(--line);border-radius:9px;background:white;margin-bottom:14px}#preview a{margin-right:10px;margin-bottom:8px}#technical{background:white;border:1px solid #d5deea;border-radius:12px;padding:20px;margin:20px 0}#technical h2{margin:0 0 12px}.technical-row{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid #e3e9f0;flex-wrap:wrap}.technical-row span{color:#647991}.folders{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,180px));gap:18px}.folder{display:flex;flex-direction:column;align-items:center;gap:12px;padding:22px 12px;border:1px solid transparent;border-radius:12px;background:transparent;color:var(--text);font:inherit;cursor:pointer}.folder svg{width:96px;height:80px;filter:drop-shadow(0 3px 3px #0002)}.folder:hover,.folder:focus-visible{background:#e5effb;border-color:#b8d4ef}.folder strong{font-size:17px}#detail{padding-top:8px}button.back{cursor:pointer}@media(max-width:480px){.folders{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}form[hidden]{display:none!important}form label{align-self:center;font-weight:700}.folder-toolbar{display:flex;align-items:stretch;gap:8px}.folder-toolbar #editlock{min-width:44px;font-size:18px;padding:8px 12px}.folder-toolbar #editlock[aria-pressed=true]{background:#e8f4e9;color:#215b32}body:not(.edit-unlocked) #preview a.back,body:not(.edit-unlocked) #uploadhint{display:none!important}#preview .drawing-page{display:block;width:100%;height:auto;background:white;margin:0 auto 12px;max-width:100%;border-radius:0}#preview .drawing-pages{width:100%;background:white}#folderactions{display:flex;gap:8px;align-items:stretch}#folderactions[hidden]{display:none!important}@media(max-width:480px){header{gap:6px}.folder-toolbar,#folderactions{gap:4px}.folder-toolbar #editlock{min-width:36px;padding:4px 7px}.folder-toolbar .back{padding:0 8px;white-space:nowrap}}.customer-group+.customer-group{margin-top:24px;padding-top:12px;border-top:2px solid #a8b8cb}#folderactions[hidden]{display:none!important}#backfolder[hidden]{display:none!important}#download[hidden]{display:none!important}
-.archive-panel{margin:18px 0 24px;padding:16px;background:#fff;border:1px solid #d5deea;border-radius:12px}.archive-panel h3{margin:0}.archive-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}.archive-heading .archive-edit{margin:0}.archive-list{display:grid;gap:8px}.archive-item{display:flex;align-items:center;gap:12px;width:100%;padding:11px 12px;border:1px solid #dce4ec;border-radius:9px;background:#fff;color:inherit}.archive-label{flex:1;min-width:0;overflow-wrap:anywhere}.archive-download{min-height:38px;padding:0 12px;font-size:13px}.archive-item:hover{background:#f4f8fc}.archive-delete{min-width:38px;min-height:38px;padding:0 8px;border-color:#e9b5b5;color:#a62c2c;background:#fff}.archive-delete:hover{background:#fff0f0;border-color:#d78b8b}.archive-current{color:#176b36;background:#edf8f0;border-color:#b8dfc3}.archive-retired{color:#a62c2c;background:#fff1f1;border-color:#f0c5c5}.archive-status{font-size:12px;font-weight:800;white-space:nowrap}.archive-edit{margin:10px 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.archive-edit input{max-width:120px;padding:10px;border:1px solid #cbd7e4;border-radius:8px}.archive-panel .hint{color:#6f8097;font-size:13px;margin:6px 0 10px}body:not(.edit-unlocked) .archive-edit{display:none!important}
-#foldermetadata{margin:14px 0 18px;padding:16px 18px;background:#fff;border:1px solid #d5deea;border-radius:12px}.metadata-row{display:flex;gap:32px;flex-wrap:wrap}.metadata-row>div{display:grid;gap:6px;min-width:220px}.metadata-row span,#metadataform label{font-size:13px;font-weight:800;color:#526b88}.metadata-row strong{font-size:16px;overflow-wrap:anywhere}#metadataform{align-items:end;margin:16px 0 0}#metadataform label{display:grid;gap:7px;min-width:min(280px,100%)}#metadataform input{width:100%;max-width:460px}body:not(.edit-unlocked) #metadataform{display:none!important}
-.production-settings{border-top:1px solid var(--line);margin-top:18px;padding-top:16px}.production-settings h3{margin:0 0 14px;font-size:18px}.production-readout{display:flex;gap:28px;flex-wrap:wrap}.production-readout>div{display:grid;gap:6px;min-width:190px}.production-readout span{font-size:13px;font-weight:800;color:#526b88}.production-readout strong{font-size:16px}.route-checks{display:flex;gap:10px;flex-wrap:wrap}.route-checks label{display:flex!important;align-items:center;gap:8px;min-width:auto!important;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#f8fafc}.route-checks input{width:auto!important}.production-form{align-items:end;margin:16px 0 0}.production-form label{display:grid;gap:7px;min-width:190px}.production-form select,.production-form input{width:100%;max-width:300px}#cooperation-choice[hidden],#cooperation-checks[hidden]{display:none!important}#cooperation-checks{margin-top:10px}.cooperation-choice{display:flex;align-items:center;gap:9px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#f8fafc}.cooperation-choice label{display:flex!important;align-items:center;gap:8px;min-width:0!important;flex:1}.cooperation-choice input{width:auto!important}.cooperation-order{font-weight:850;color:#087443;min-width:32px}.cooperation-move{display:flex;gap:5px}.cooperation-move button{border:1px solid var(--line);background:white;border-radius:6px;padding:5px 8px;font-weight:800;cursor:pointer}.cooperation-move button:disabled{opacity:.4;cursor:default}.production-detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px 24px;margin-top:18px}.production-detail-grid>div{display:grid;gap:6px}.production-detail-grid span{font-size:13px;font-weight:800;color:#526b88}.production-detail-grid strong{font-size:16px;overflow-wrap:anywhere}.production-detail-form{align-items:end;margin:16px 0 0}.production-detail-form label{display:grid;gap:7px;min-width:min(210px,100%)}.production-detail-form input{width:100%;max-width:360px}
-
-.product-data{margin:18px 0 24px;padding:18px;background:#fff;border:1px solid #d5deea;border-radius:12px}
-.product-data h2{margin:0 0 6px;font-size:23px}
-.product-intro{margin:0 0 16px;color:#6f8097;line-height:1.45}
-.product-group{--group:#1688ef;margin:0 0 14px;padding:15px;border:1px solid color-mix(in srgb,var(--group) 28%,#dfe7f0);border-left:6px solid var(--group);border-radius:10px;background:color-mix(in srgb,var(--group) 5%,white)}
-.product-group h3{margin:0 0 12px;color:var(--group);font-size:17px}
-.product-grid{display:grid;grid-template-columns:repeat(3,minmax(170px,1fr));gap:10px}
-.product-field{display:grid;gap:6px;font-size:12px;font-weight:800;color:#526b88}
-.product-field input{width:100%;min-width:0;padding:10px 11px;border:1px solid #cbd7e4;border-radius:8px;background:#fff;color:#071a38;font:500 15px Arial,Helvetica,sans-serif}
-.product-field input:disabled{background:#f5f8fb;color:#263b55}
-.product-coop{margin:9px 0;padding:12px;border:1px solid #f0c98e;border-radius:9px;background:#fffaf0}
-.product-coop h4{margin:0 0 9px;color:#b96b00}
-.product-calc{margin-top:16px;padding:16px;border:1px solid #b7d9c2;border-left:6px solid #168a4a;border-radius:10px;background:#f0faf3}
-.product-calc h3{margin:0 0 10px;color:#147540}
-.product-calc table{width:100%;border-collapse:collapse}
-.product-calc th,.product-calc td{text-align:left;padding:9px 10px;border-bottom:1px solid #d8e9dc}
-.product-calc th{color:#49614f;font-size:12px;text-transform:uppercase}
-.product-calc td:last-child{font-weight:800;text-align:right;white-space:nowrap}
-.product-calc small{display:block;color:#60786a;font-weight:400;margin-top:3px;white-space:normal;text-transform:none}
-.product-calc .total td{color:#126b39;font-size:17px;border-top:2px solid #a8d4b4}
-.product-note{margin:10px 0 0;color:#62748a;font-size:13px;line-height:1.5}
-#saveProductData{float:right;margin:4px 0 10px;background:#168a4a;color:#fff;border-color:#168a4a}
-.product-data:after{content:"";display:block;clear:both}
-@media(max-width:850px){.product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:560px){.product-data{padding:12px}.product-grid{grid-template-columns:1fr}.product-group{padding:12px}.product-calc{overflow-x:auto}.product-calc table{min-width:520px}}
+*{box-sizing:border-box}body{display:none;margin:0;min-height:100vh;background:#f2f6fa;color:#10233f;font-family:Arial,sans-serif}
+main{width:min(980px,calc(100% - 32px));margin:42px auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:0 0 20px;border-bottom:1px solid #d5deea}
+h1{font-size:clamp(30px,5vw,46px);margin:0;font-weight:800}.back{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:0 22px;border:1px solid #d3deeb;border-radius:13px;background:#fff;color:#10233f;text-decoration:none;font-weight:800;font-size:17px}
+.panel{margin-top:24px;padding:26px;background:#fff;border:1px solid #d5deea;border-radius:18px;box-shadow:0 12px 30px rgba(23,43,69,.06)}
+.panel h2{margin:0 0 18px;font-size:25px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.tile{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:126px;padding:22px;border:1px solid #d5deea;border-left:5px solid #147be8;border-radius:14px;color:inherit;text-decoration:none;background:#fff}
+.tile.transport{border-left-color:#e88700}.tile:hover{border-color:#9bbce2;box-shadow:0 8px 22px rgba(23,43,69,.08)}.tile h3{margin:0 0 7px;font-size:21px}.tile p{margin:0;color:#6b7f99;font-size:16px}.arrow{font-size:28px;color:#147be8}.transport .arrow{color:#e88700}
+@media(max-width:650px){main{margin:22px auto}.panel{padding:16px}.grid{grid-template-columns:1fr}header{align-items:flex-start}.back{min-height:46px;padding:0 14px}}
 </style>
-<style>.folder-note{max-width:160px;color:var(--muted);font-size:12px;line-height:1.35;text-align:center;overflow-wrap:anywhere}</style>
 </head>
-<body>
-<header><h1>Kalkulace</h1><div class="folder-toolbar"><div id="folderactions" hidden><button type="button" class="back" id="editlock" aria-label="Odemknout úpravy" aria-pressed="false" title="Odemknout úpravy">🔒</button><button class="back" id="backfolder" hidden>← Složky</button></div><a class="back" href="objednávky.html">← Objednávky</a></div></header><main><p id="info" role="status"></p><section id="list"><section id="folders"></section></section><section id="detail" hidden><h2 id="foldertitle"></h2><section id="foldermetadata" aria-label="Základní údaje" hidden><div class="metadata-row"><div><span>Název</span><strong id="foldernamevalue">—</strong></div><div><span>Číslo výkresu zákazníka</span><strong id="customernumbervalue">—</strong></div><div><span>Materiál</span><strong id="materialvalue">—</strong></div></div></section><section class="production-settings" aria-label="Hmotnost a postup výroby"><h3>Výroba</h3><div class="production-readout"><div><span>Hmotnost kusu</span><strong id="unitweightvalue">—</strong></div><div><span>Postup</span><strong id="routevalue">—</strong></div><div><span>Kooperace</span><strong id="cooperationvalue">—</strong></div></div><form id="productionform" class="production-form" hidden><label>Hmotnost jednoho kusu (kg)<input id="unitweight" type="number" min="0.000001" max="1000000" step="0.000001" placeholder="např. 0,025"></label><div><span class="metadata-row span" style="font-size:13px;font-weight:800;color:#526b88">Požadované operace</span><div class="route-checks"><label><input type="checkbox" name="route-operation" value="odstredeni">Odstředění</label><label><input type="checkbox" name="route-operation" value="odmasteni">Odmaštění</label></div><div><span style="font-size:13px;font-weight:800;color:#526b88">Kooperace v pořadí výroby</span><div id="cooperation-checks" class="route-checks" aria-label="Kooperace v pořadí"></div></div></div><button class="back" type="submit">Uložit výrobu</button></form><div class="production-detail-grid" aria-label="Výrobní a balicí údaje"><div><span>Kusů z tyčky 3 m</span><strong id="kusu3mvalue">—</strong></div><div><span>Hmotnost odpadu</span><strong id="odpadkgvalue">—</strong></div><div><span>Výrobní bedna</span><strong id="vyrobnibednavalue">—</strong></div><div><span>Čas seřízení</span><strong id="serizenivalue">—</strong></div><div><span>Čas výroby kusu</span><strong id="casvyrobavalue">—</strong></div><div><span>Množství v bedně pro výrobu</span><strong id="mnozstvibednavalue">—</strong></div><div><span>Expediční bedna</span><strong id="expedicnibednavalue">—</strong></div></div><form id="production-details-form" class="production-detail-form" hidden><label>Kusů z tyčky 3 m<input id="kusu3m" type="number" min="0" max="100000000" step="1" inputmode="numeric"></label><label>Hmotnost odpadu (kg)<input id="odpadkg" type="number" min="0" max="1000000" step="0.000001" inputmode="decimal"></label><label>Výrobní bedna<input id="vyrobnibedna" type="text" maxlength="160"></label><label>Čas seřízení<input id="cas-serizeni" type="text" maxlength="80" placeholder="např. 20 min"></label><label>Čas výroby kusu<input id="cas-vyroby-kusu" type="text" maxlength="80" placeholder="např. 15 s/kus"></label><label>Množství v bedně pro výrobu<input id="mnozstvi-bedna" type="number" min="0" max="100000000" step="1" inputmode="numeric"></label><label>Expediční bedna<input id="expedicni-bedna" type="text" maxlength="160"></label><button class="back" type="submit">Uložit výrobní údaje</button></form></section><section id="productData" class="product-data" hidden aria-label="Kalkulační údaje složky"><h2>Technologický a cenový list</h2><p class="product-intro">Údaje a pravidla výpočtu jsou uložené v Supabase. Výpočty se provádějí na serveru a tato tabulka zobrazuje uložené výsledky.</p><div id="productFields"></div><div id="productCalculation"></div><button type="button" class="back" id="saveProductData" hidden>Uložit údaje</button></section></section></main>
-<script>
+<body><main>
+<header><h1>Kalkulace</h1><a class="back" href="objednávky.html">← Objednávky</a></header>
+<section class="panel"><h2>Vyberte typ kalkulace</h2><div class="grid">
+<a class="tile" href="kalkulace-dilu.html?v=techfix-20261201"><div><h3>Kalkulace dílů</h3><p>Technologické údaje, postupy a cenové výpočty podle výkresů</p></div><span class="arrow" aria-hidden="true">→</span></a>
+<a class="tile transport" href="kalkulace-dopravy.html"><div><h3>Kalkulace dopravy</h3><p>Samostatná sekce pro kalkulaci dopravy</p></div><span class="arrow" aria-hidden="true">→</span></a>
+</div></section>
+</main><script>
 const SUPABASE_URL="https://gmawlmsizglrnjmjegmx.supabase.co";
 const SUPABASE_KEY="sb_publishable_vR83XyBMZWGM5r7pf8GizA_AWRmgM9i";
-const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-        function otevriDatabaziProhlizece() {
-            return new Promise((resolve, reject) => {
-                const request = indexedDB.open("kovohladil-prohlizec", 1);
-                request.onupgradeneeded = () => {
-                    const db = request.result;
-                    if (!db.objectStoreNames.contains("klice")) {
-                        db.createObjectStore("klice");
-                    }
-                };
-                request.onsuccess = () => resolve(request.result);
-                request.onerror = () => reject(request.error);
-            });
-        }
-
-        async function nactiExistujiciKlic() {
-            if (!window.isSecureContext || !crypto.subtle || !window.indexedDB) {
-                throw new Error("Prohlížeč nepodporuje bezpečné ověření.");
-            }
-            const db = await otevriDatabaziProhlizece();
-            try {
-                const par = await new Promise((resolve, reject) => {
-                    const tx = db.transaction("klice", "readonly");
-                    const request = tx.objectStore("klice").get("identita");
-                    request.onsuccess = () => resolve(request.result || null);
-                    request.onerror = () => reject(request.error);
-                });
-                if (!par?.privateKey || !par?.publicKey) {
-                    throw new Error("V tomto prohlížeči není uložen schválený klíč.");
-                }
-                const jwk = await crypto.subtle.exportKey("jwk", par.publicKey);
-                return {
-                    par,
-                    verejnyKlic: { kty: "EC", crv: "P-256", x: jwk.x, y: jwk.y }
-                };
-            } finally {
-                db.close();
-            }
-        }
-
-        function kodujBase64url(buffer) {
-            let text = "";
-            for (const byte of new Uint8Array(buffer)) text += String.fromCharCode(byte);
-            return btoa(text).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-        }
-
-        async function zavolejSchvalovani(body) {
-            const { data, error } = await supabaseClient.functions.invoke(
-                "schvalovani-prohlizecu", { body }
-            );
-            if (error) throw error;
-            if (data?.chyba) throw new Error(data.chyba);
-            return data;
-        }
-
-        async function overSchvalenyProhlizec() {
-            const { par, verejnyKlic } = await nactiExistujiciKlic();
-            const vyzva = await zavolejSchvalovani({
-                akce: "vyzva",
-                verejny_klic: verejnyKlic
-            });
-            if (typeof vyzva?.vyzva !== "string" || !vyzva?.vyzva_id) {
-                throw new Error("Server nevrátil platnou výzvu.");
-            }
-            const podpis = await crypto.subtle.sign(
-                { name: "ECDSA", hash: "SHA-256" },
-                par.privateKey,
-                new TextEncoder().encode(vyzva.vyzva)
-            );
-            const vysledek = await zavolejSchvalovani({
-                akce: "overit",
-                verejny_klic: verejnyKlic,
-                vyzva_id: vyzva.vyzva_id,
-                podpis: kodujBase64url(podpis)
-            });
-            if (vysledek?.overeno !== true) {
-                throw new Error("Prohlížeč není schválený.");
-            }
-        }
-
-
-
-
-
-
-
-let current=null,exists=false,blobUrl=null,busy=false,archiveRows=[],selectingCurrent=false,folderRows=new Map(),userRole="",routeSettingsMap=new Map(),cooperationTypes=[],cooperationOrder=[],cooperationOrderDrawing=null;
-const el=id=>document.getElementById(id);
-
-let productRecord=null;
-const productDefinitions=[
- {id:"nabidka",title:"Nabídka a zákazník",color:"#1688ef",fields:[["datum_pop","Datum poptávky","date"],["plati_do","Platí do","date"],["termin_vyroby","Termín výroby","date"],["cislo_nabidky","Číslo nabídky","text"],["zakaznik_kod","Kód zákazníka","text"],["rok","Rok","text"],["poradi","Pořadí","text"],["cena_kc_ks","Cena Kč/kus","number"],["kusu_rok","Kusů za rok","number"],["ks_davka","Kusů v dávce","number"],["data_zakaznik","Údaje zákazníka","text"]]},
- {id:"vyroba",title:"Výroba a časy",color:"#7357c8",fields:[["stroj","Stroj (10, 20, 32 nebo KOO)","text"],["serizeni_hod","Seřízení (hodiny)","number"],["cas_kusu_s","Čas výroby kusu (sekundy)","number"],["vzorky","Vzorky (počet)","number"],["opracovani","Opracování","text"],["odstredeni_ks_hod","Odstředění (ks/hod)","number"],["prani_ks_hod","Praní (ks/hod)","number"],["konzervace_ks_hod","Konzervace (ks/hod)","number"],["kusu_smena","Kusů za směnu","number"]]},
- {id:"material",title:"Materiál a tyč 3 m",color:"#008b87",fields:[["polozka","Položka materiálu","text"],["rozmer_mm","Rozměr (mm)","number"],["nazev","Materiál a jakost","text"],["cena_kc_kg","Cena materiálu (Kč/kg)","number"],["delka_mm","Délka kusu (mm)","number"],["pridavek_mm","Přídavek (mm)","number"],["konec_tyce_mm","Konec tyče (mm)","number"],["cista_vaha_kg","Čistá váha kusu (kg)","number"],["vaha_tyce_kg","Váha tyče 3 m (kg)","number"],["cena_trisek_kc_kg","Cena třísek (Kč/kg)","number"]]},
- {id:"baleni",title:"Balení",color:"#168a4a",fields:[["kusu_klt_vyroba","Kusů ve výrobní bedně","number"],["typ_klt_vyroba","Výrobní bedna","text"],["vaha_klt_vyroba_kg","Váha výrobní bedny (kg)","number"],["kusu_klt_expedice","Kusů v expediční bedně","number"],["typ_klt_expedice","Expediční bedna","text"],["vaha_klt_expedice_kg","Váha expediční bedny (kg)","number"]]}
-];
-const coopFields=[["kod_dodavatele","Kód dodavatele","text"],["cena_kc_ks","Cena Kč/kus","number"],["popis","Kooperace / popis","text"],["km","Doprava (km)","number"]];
-function createProductInput(group,key,label,type,value,index=null){const box=document.createElement("label");box.className="product-field";box.append(document.createTextNode(label));const input=document.createElement("input");input.type=type==="number"?"number":type;if(type==="number")input.step="any";input.dataset.productGroup=group;input.dataset.productKey=key;if(index!==null)input.dataset.productIndex=String(index);input.value=value??"";input.disabled=!editUnlocked;box.append(input);return box}
-function renderProductFields(record){productRecord=record;const root=el("productFields");root.replaceChildren();for(const group of productDefinitions){const section=document.createElement("section");section.className="product-group";section.style.setProperty("--group",group.color);const title=document.createElement("h3");title.textContent=group.title;const grid=document.createElement("div");grid.className="product-grid";for(const [key,label,type] of group.fields)grid.append(createProductInput(group.id,key,label,type,record.data?.[group.id]?.[key]));section.append(title,grid);root.append(section)}const coopSection=document.createElement("section");coopSection.className="product-group";coopSection.style.setProperty("--group","#e88700");const coopTitle=document.createElement("h3");coopTitle.textContent="Kooperace a doprava";coopSection.append(coopTitle);const currentCoops=record.data?.kooperace||[];for(let i=0;i<5;i++){const card=document.createElement("div");card.className="product-coop";const heading=document.createElement("h4");heading.textContent="Kooperace "+(i+1);const grid=document.createElement("div");grid.className="product-grid";const item=currentCoops[i]||{};for(const [key,label,type] of coopFields)grid.append(createProductInput("kooperace",key,label,type,item[key],i));card.append(heading,grid);coopSection.append(card)}root.append(coopSection);renderProductCalculation(record.vypocet||{});el("productData").hidden=userRole!=="vedeni";setProductEditState()}
-function setProductEditState(){if(!el("productData"))return;el("productData").querySelectorAll("input[data-product-group]").forEach(input=>input.disabled=!editUnlocked||userRole!=="vedeni");el("saveProductData").hidden=!editUnlocked||userRole!=="vedeni"}
-function renderProductCalculation(calc){const root=el("productCalculation");root.replaceChildren();const section=document.createElement("section");section.className="product-calc";const title=document.createElement("h3");title.textContent="Výpočty podle pravidel z 1D.xlsx";const table=document.createElement("table");const body=document.createElement("tbody");const fmt=(v,unit="")=>v===null||v===undefined?"—":new Intl.NumberFormat("cs-CZ",{maximumFractionDigits:6}).format(v)+(unit?" "+unit:"");const rows=[["Cena",calc.cena_eur_ks,"€/kus",calc.pravidla?.cena_eur_ks],["Kusů z tyče 3 m",calc.kusu_z_tycky_3m,"ks",calc.pravidla?.kusu_z_tycky_3m],["Hrubá váha kusu",calc.hruba_vaha_kg,"kg",calc.pravidla?.hruba_vaha_kg],["Odpad kusu",calc.hmotnost_odpadu_kg,"kg",calc.pravidla?.hmotnost_odpadu_kg],...[[ "Seřízení","serizeni"],["Stroj","stroj"],["Odstředění","odstredeni"],["Praní","prani"],["Konzervace","konzervace"],["Materiál","material"],["Kooperace","kooperace"],["Doprava kooperace","doprava_kooperace"],["Hodnota třísek −","zapoctene_trisky"]].map(([label,key])=>[label,calc.naklady_kc_ks?.[key],"Kč/kus",calc.pravidla?.[key==="zapoctene_trisky"?"kalkulace":key]])];for(const [label,value,unit,rule] of rows){const tr=document.createElement("tr");const th=document.createElement("th");th.textContent=label;if(rule){const small=document.createElement("small");small.textContent=rule;th.append(small)}const td=document.createElement("td");td.textContent=fmt(value,unit);tr.append(th,td);body.append(tr)}const total=document.createElement("tr");total.className="total";const totalLabel=document.createElement("th");totalLabel.textContent="Celkový náklad na kus";const totalValue=document.createElement("td");totalValue.textContent=fmt(calc.naklady_kc_ks?.kalkulace,"Kč/kus");total.append(totalLabel,totalValue);body.append(total);table.append(body);section.append(title,table);const note=document.createElement("p");note.className="product-note";note.textContent="Výsledky včetně pravidel jsou zapsané v Supabase. Výpočet se provádí na serveru při uložení a při načtení složky.";section.append(note);root.append(section)}
-function readProductForm(){const data={nabidka:{},vyroba:{},material:{},baleni:{},kooperace:[]};for(const input of el("productFields").querySelectorAll("input[data-product-group]")){const group=input.dataset.productGroup,key=input.dataset.productKey,value=input.value.trim();const parsed=value===""?null:(input.type==="number"?Number(value):value);if(group==="kooperace"){const index=Number(input.dataset.productIndex);data.kooperace[index]=data.kooperace[index]||{};data.kooperace[index][key]=parsed}else data[group][key]=parsed}data.kooperace=data.kooperace.filter(item=>item&&Object.values(item).some(value=>value!==null&&value!==""));return data}
-
-async function call(akce,parametry=null){
- const {par,verejnyKlic}=await nactiExistujiciKlic();
- const vyzva=await zavolejSchvalovani({akce:"vyzva",verejny_klic:verejnyKlic});
- const prikaz={akce,metoda:"POST",cesta:"/functions/v1/vykresy-bezpecne",parametry};
- const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(prikaz)));
- const otisk=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
- const podpis=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},par.privateKey,new TextEncoder().encode(vyzva.vyzva+":vykresy-bezpecne:v2:"+otisk));
- const {data,error}=await supabaseClient.functions.invoke("vykresy-bezpecne",{body:{...prikaz,verejny_klic:verejnyKlic,vyzva_id:vyzva.vyzva_id,podpis:kodujBase64url(podpis)}});
- if(error||data?.overeno!==true)throw new Error(data?.chyba||"Operace se nezdařila. Zkontrolujte přístup a připojení.");
- return data.data;
-}
-let pdfTask=null;
-async function renderDrawing(url,host){const pdfjs=await import("https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.mjs");pdfjs.GlobalWorkerOptions.workerSrc="https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.mjs";const task=pdfjs.getDocument({url,isEvalSupported:false,enableXfa:false});pdfTask=task;const pdf=await task.promise;for(let i=1;i<=pdf.numPages;i++){if(pdfTask!==task)return;const page=await pdf.getPage(i);const base=page.getViewport({scale:1});const viewport=page.getViewport({scale:Math.min(3,2400/Math.max(base.width,base.height))});const canvas=document.createElement("canvas");canvas.className="drawing-page";canvas.setAttribute("aria-label","Výkres – strana "+i);canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);await page.render({canvasContext:canvas.getContext("2d"),viewport}).promise;if(pdfTask!==task)return;host.append(canvas);page.cleanup();}}
-let editUnlocked=false;
-function updateNewFolder(){el("newfolder")?.remove();if(!editUnlocked||current)return;let group=el("folders").querySelector(".customer-group:last-child");if(!group){group=document.createElement("section");group.className="folders customer-group";el("folders").append(group)}const b=document.createElement("button");b.type="button";b.className="folder";b.id="newfolder";b.innerHTML='<svg viewBox="0 0 100 80" aria-hidden="true"><path d="M5 17Q5 11 11 11H36L47 23H89Q95 23 95 29V69H5Z" fill="#d9a334"/><rect x="5" y="28" width="90" height="46" rx="5" fill="#f5cd69"/><path d="M50 39v24M38 51h24" stroke="#795414" stroke-width="5" stroke-linecap="round"/></svg><strong>+ Nová složka</strong>';b.onclick=()=>{if(busy||!editUnlocked||current)return;const value=prompt("Zadejte pětimístné číslo nové složky:");if(value===null)return;const cislo=value.trim();if(!/^[0-9]{5}$/.test(cislo)){alert("Zadejte přesně pět číslic.");return}run(async()=>{await call("nova_slozka",{cislo});await list();setEditLock(true)})};group.append(b)}
-function renderCooperationChecks(route){const host=el("cooperation-checks");host.replaceChildren();for(const type of cooperationTypes.filter(t=>t.aktivni!==false)){const id=String(type.id),position=cooperationOrder.indexOf(id),row=document.createElement("div"),label=document.createElement("label"),input=document.createElement("input");row.className="cooperation-choice";input.type="checkbox";input.name="cooperation-type";input.value=id;input.checked=position!==-1;input.addEventListener("change",()=>{if(input.checked){if(!cooperationOrder.includes(id))cooperationOrder.push(id)}else cooperationOrder=cooperationOrder.filter(value=>value!==id);renderCooperationChecks(route)});label.append(input,document.createTextNode(type.nazev));row.append(label);if(position!==-1){const badge=document.createElement("span");badge.className="cooperation-order";badge.textContent="Krok "+(position+1);row.append(badge);const controls=document.createElement("span");controls.className="cooperation-move";for(const [text,delta,aria] of [["↑",-1,"Posunout kooperaci výš"],["↓",1,"Posunout kooperaci níž"]]){const button=document.createElement("button");button.type="button";button.textContent=text;button.setAttribute("aria-label",aria);button.disabled=position+delta<0||position+delta>=cooperationOrder.length;button.addEventListener("click",()=>{const next=position+delta;[cooperationOrder[position],cooperationOrder[next]]=[cooperationOrder[next],cooperationOrder[position]];renderCooperationChecks(route)});controls.append(button)}row.append(controls)}host.append(row)}}
-function renderFolderMetadata(row){const name=String(row?.nazev??"").trim(),customerNumber=String(row?.cislo_vykresu_zakaznika??"").trim(),material=String(row?.material??"").trim(),route=routeSettingsMap.get(String(row?.cislo??current))||[];el("foldernamevalue").textContent=name||"—";el("customernumbervalue").textContent=customerNumber||"—";el("materialvalue").textContent=material||"—";el("foldermetadata").hidden=userRole!=="vedeni";el("unitweightvalue").textContent=row?.hmotnost_kg?new Intl.NumberFormat("cs-CZ").format(Number(row.hmotnost_kg))+" kg":"—";const show=(id,value,suffix="")=>{el(id).textContent=value===null||value===undefined||value===""?"—":new Intl.NumberFormat("cs-CZ").format(Number(value))+" "+suffix};show("kusu3mvalue",row?.kusu_z_tycky_3m,"ks");show("odpadkgvalue",row?.hmotnost_odpadu_kg,"kg");el("vyrobnibednavalue").textContent=String(row?.vyrobni_bedna??"").trim()||"—";el("serizenivalue").textContent=String(row?.cas_serizeni??"").trim()||"—";el("casvyrobavalue").textContent=String(row?.cas_vyroby_kusu??"").trim()||"—";show("mnozstvibednavalue",row?.mnozstvi_v_bedne,"ks");el("expedicnibednavalue").textContent=String(row?.expedicni_bedna??"").trim()||"—";el("production-details-form").hidden=!editUnlocked||!current||userRole!=="vedeni";el("kusu3m").value=row?.kusu_z_tycky_3m??"";el("odpadkg").value=row?.hmotnost_odpadu_kg??"";el("vyrobnibedna").value=row?.vyrobni_bedna??"";el("cas-serizeni").value=row?.cas_serizeni??"";el("cas-vyroby-kusu").value=row?.cas_vyroby_kusu??"";el("mnozstvi-bedna").value=row?.mnozstvi_v_bedne??"";el("expedicni-bedna").value=row?.expedicni_bedna??"";const labels={odstredeni:"Odstředění",odmasteni:"Odmaštění",kooperace:"Kooperace",prijem:"Příjem",kontrola:"Kontrola"};el("routevalue").textContent=route.length?route.map(s=>s.operace==="kooperace"&&s.nazev_kroku&&!/^kooperace$/i.test(s.nazev_kroku)?s.nazev_kroku:labels[s.operace]||s.operace).join(" → "):"Není nastaven";const cooperations=route.filter(s=>s.operace==="kooperace");el("cooperationvalue").textContent=cooperations.length?cooperations.map((s,i)=>`${i+1}. ${s.nazev_kroku||"Kooperace"}`).join(" → "):"—";el("productionform").hidden=!editUnlocked||!current||userRole!=="vedeni";el("unitweight").value=row?.hmotnost_kg??"";const selected=new Set(route.map(s=>s.operace));document.querySelectorAll('input[name="route-operation"]').forEach(input=>input.checked=selected.has(input.value));if(cooperationOrderDrawing!==String(current)){cooperationOrder=cooperations.map(step=>String(cooperationTypes.find(type=>type.nazev===step.nazev_kroku)?.id??"")).filter(Boolean);cooperationOrderDrawing=String(current)}renderCooperationChecks(route)}
-function setEditLock(unlocked){editUnlocked=!!unlocked;document.body.classList.toggle("edit-unlocked",editUnlocked);const b=el("editlock");b.textContent=editUnlocked?"🔓":"🔒";b.setAttribute("aria-pressed",String(editUnlocked));b.title=editUnlocked?"Zamknout úpravy":"Odemknout úpravy";b.setAttribute("aria-label",b.title);renderFolderMetadata(folderRows.get(current));setProductEditState()}
-function clearPreview(){setEditLock(false);if(el("productData")){el("productData").hidden=true;el("productFields").replaceChildren();el("productCalculation").replaceChildren()}productRecord=null}
-async function run(fn){if(busy)return;busy=true;el("info").textContent="Načítám…";try{await fn();el("info").textContent="";}catch(e){el("info").textContent=e.message;}finally{busy=false;}}
-
-async function list(){clearPreview();current=null;el("detail").hidden=true;el("backfolder").hidden=true;el("list").hidden=false;el("folderactions").hidden=false;setEditLock(false);el("folders").replaceChildren();const rows=await call("seznam");folderRows=new Map((rows||[]).map(row=>[String(row.cislo),row]));if(userRole==="vedeni"){const settings=await call("seznam_nastaveni");cooperationTypes=settings?.kooperace||[];routeSettingsMap=new Map();for(const step of settings?.trasy||[]){const key=String(step.cislo_vykresu);if(!routeSettingsMap.has(key))routeSettingsMap.set(key,[]);routeSettingsMap.get(key).push(step)}}let group=null,lastPrefix=null;for(const row of [...rows].sort((a,b)=>String(a.cislo).localeCompare(String(b.cislo)))){const prefix=String(row.cislo).slice(0,2);if(prefix!==lastPrefix){group=document.createElement("section");group.className="folders customer-group";el("folders").append(group);lastPrefix=prefix;}const b=document.createElement("button");b.type="button";b.className="folder";b.innerHTML='<svg viewBox="0 0 100 80" aria-hidden="true"><path d="M5 17Q5 11 11 11H36L47 23H89Q95 23 95 29V69H5Z" fill="#d9a334"/><rect x="5" y="28" width="90" height="46" rx="5" fill="#f5cd69"/></svg><strong></strong><span class="folder-note"></span>';b.querySelector("strong").textContent=row.cislo;const note=[row.nazev,row.cislo_vykresu_zakaznika?"Zákaznický výkres: "+row.cislo_vykresu_zakaznika:""] .filter(Boolean).join(" · ");b.querySelector(".folder-note").textContent=note;b.onclick=()=>run(()=>openFolder(row.cislo));group.append(b);}}
-async function openFolder(cislo){clearPreview();current=cislo;setEditLock(false);el("list").hidden=true;el("detail").hidden=false;el("backfolder").hidden=false;el("folderactions").hidden=false;el("foldertitle").textContent="Kalkulace · "+cislo;renderFolderMetadata(folderRows.get(cislo));const record=await call("udaje_slozky",{cislo});renderProductFields(record);renderFolderMetadata(folderRows.get(cislo))}
-el("backfolder").onclick=()=>run(list);
-el("saveProductData").onclick=()=>{if(!editUnlocked||userRole!=="vedeni"||!current||busy)return;run(async()=>{const cislo=current,data=readProductForm();await call("ulozit_udaje_slozky",{cislo,data});const fresh=await call("udaje_slozky",{cislo});renderProductFields(fresh);setEditLock(true);});};
-
-el("productionform").onsubmit=e=>{e.preventDefault();if(!editUnlocked||userRole!=="vedeni"||!current)return;run(async()=>{const cislo=current,raw=el("unitweight").value.trim().replace(",","."),hmotnost_kg=raw===""?null:Number(raw),zakladni=[...document.querySelectorAll('input[name="route-operation"]:checked')].map(x=>x.value),kooperace_typy=cooperationOrder.map(Number),operace=[...zakladni,...kooperace_typy.map(()=>"kooperace")];if(raw!==""&&(!Number.isFinite(hmotnost_kg)||hmotnost_kg<=0||hmotnost_kg>1000000||Math.round(hmotnost_kg*1e6)!==hmotnost_kg*1e6))throw new Error("Zadejte hmotnost v kg, nejvýše na šest desetinných míst.");if(!operace.length)throw new Error("Vyberte alespoň jednu operaci nebo kooperaci.");if(operace.filter(x=>x==="kooperace").length!==kooperace_typy.length)throw new Error("Zkontrolujte zvolené kooperace.");const saved=await call("nastavit_vyrobu",{cislo,hmotnost_kg,operace,kooperace_typy});const route=saved?.trasa||[];folderRows.set(cislo,{...folderRows.get(cislo),hmotnost_kg});routeSettingsMap.set(cislo,route);cooperationOrderDrawing=null;await list();await openFolder(cislo);setEditLock(true);});};
-el("production-details-form").onsubmit=e=>{e.preventDefault();if(!editUnlocked||userRole!=="vedeni"||!current)return;run(async()=>{const cislo=current,kusyRaw=el("kusu3m").value.trim(),odpadRaw=el("odpadkg").value.trim().replace(",","."),bednaRaw=el("mnozstvi-bedna").value.trim(),kusu_z_tycky_3m=kusyRaw===""?null:Number(kusyRaw),hmotnost_odpadu_kg=odpadRaw===""?null:Number(odpadRaw),mnozstvi_v_bedne=bednaRaw===""?null:Number(bednaRaw),vyrobni_bedna=el("vyrobnibedna").value.trim(),cas_serizeni=el("cas-serizeni").value.trim(),cas_vyroby_kusu=el("cas-vyroby-kusu").value.trim(),expedicni_bedna=el("expedicni-bedna").value.trim();for(const [label,value] of [["Počet kusů z tyčky 3 m",kusu_z_tycky_3m],["Množství v bedně pro výrobu",mnozstvi_v_bedne]])if(value!==null&&(!Number.isSafeInteger(value)||value<0||value>100000000))throw new Error(label+" musí být celé číslo od 0 do 100 000 000.");if(hmotnost_odpadu_kg!==null&&(!Number.isFinite(hmotnost_odpadu_kg)||hmotnost_odpadu_kg<0||hmotnost_odpadu_kg>1000000||Math.round(hmotnost_odpadu_kg*1e6)!==hmotnost_odpadu_kg*1e6))throw new Error("Hmotnost odpadu zadejte v kg, nejvýše na šest desetinných míst.");const saved=await call("upravit_vyrobni_udaje",{cislo,kusu_z_tycky_3m,hmotnost_odpadu_kg,vyrobni_bedna,cas_serizeni,cas_vyroby_kusu,mnozstvi_v_bedne,expedicni_bedna});folderRows.set(cislo,{...folderRows.get(cislo),...saved});await list();await openFolder(cislo);setEditLock(true);});};
-window.addEventListener("pagehide",clearPreview);
-supabaseClient.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT"){clearPreview();location.replace("login.html");}});
-
-async function spustit(){
-try{
-const {data:prihlaseni,error:chybaPrihlaseni}=await supabaseClient.auth.getSession();
-if(chybaPrihlaseni||!prihlaseni.session){location.replace("login.html");return;}
-const {data:overeny,error:chybaOvereni}=await supabaseClient.auth.getUser();
-if(chybaOvereni||!overeny?.user||overeny.user.id!==prihlaseni.session.user.id){location.replace("login.html");return;}
-await overSchvalenyProhlizec();
-const {data:uzivatel,error:chybaRole}=await supabaseClient.from("uzivatele").select("role").eq("user_id",prihlaseni.session.user.id).maybeSingle();
-if(chybaRole||!["vedeni"].includes(uzivatel?.role??"")){location.replace("index.html");return;}
-userRole=uzivatel.role;
-document.body.style.display="block";
-await run(list);
-}catch(chyba){console.warn("Přístup do kalkulace zamítnut:",chyba);location.replace("login.html");}
-}
-spustit();
-</script>
-</body>
-</html>
-
-
-
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+(async()=>{try{const {data:sessionData,error:sessionError}=await db.auth.getSession();if(sessionError||!sessionData.session){location.replace("login.html");return}const {data:userData,error:userError}=await db.auth.getUser();if(userError||!userData.user||userData.user.id!==sessionData.session.user.id){location.replace("login.html");return}const {data:person,error:roleError}=await db.from("uzivatele").select("role").eq("user_id",userData.user.id).maybeSingle();if(roleError||person?.role!=="vedeni"){location.replace("index.html");return}document.body.style.display="block"}catch(error){console.warn("Přístup ke kalkulaci zamítnut",error);location.replace("login.html")}})();
+</script></body></html>
