@@ -8,7 +8,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;min-height:100%}
 html{background:transparent}
-body{display:none;min-height:100vh;min-height:100dvh;font-family:Arial,Helvetica,sans-serif;color:#101d33;background:transparent;overflow-x:hidden}
+body{display:none;min-height:100vh;min-height:100dvh;font-family:Arial,Helvetica,sans-serif;color:#101d33;background:url("kalkulace-pozadi.png?v=20261217");background-size:cover;background-position:center;background-repeat:no-repeat;background-attachment:fixed;overflow-x:hidden}
 .page{width:100%;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
 .topbar{width:100%;min-height:88px;display:flex;align-items:center;justify-content:space-between;padding:14px 34px;background:#fff;border-bottom:1px solid #dce4ec;box-shadow:0 4px 18px rgba(18,38,63,.07);z-index:10}
 .logo-wrap{display:flex;align-items:center}.logo{display:block;width:255px;max-width:100%;height:auto}
@@ -37,6 +37,7 @@ body{display:none;min-height:100vh;min-height:100dvh;font-family:Arial,Helvetica
 #info{margin:0 0 18px;color:#a42828;font-weight:700}
 @media(max-width:800px){.topbar{padding:12px 20px}.logo{width:215px}.content{padding:40px 20px 55px}.menu{grid-template-columns:1fr}}
 @media(max-width:600px){
+body{background-attachment:scroll;background-position:center top}
 .topbar{min-height:70px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;gap:10px}.logo{width:155px}
 .back-button{height:36px;padding:0 11px;gap:5px;font-size:10px}.back-arrow{font-size:15px}
 .content{align-items:flex-start;padding:30px 14px calc(35px + env(safe-area-inset-bottom))}
@@ -55,9 +56,6 @@ body{display:none;min-height:100vh;min-height:100dvh;font-family:Arial,Helvetica
 <nav class="menu" aria-label="Typy kalkulace">
 <a class="menu-link" href="kalkulace-dilu.html?v=techfix-20261201" aria-label="Otevřít kalkulaci dílů">
 <div class="menu-card card-blue"><div class="icon" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M8 5h21l11 11v27H8zM29 5v12h11M15 25h18M15 32h18"/></svg></div><div class="card-text"><span class="card-title">Kalkulace dílů</span><span class="card-description">Technologické údaje, postupy a cenové výpočty podle výkresů.</span></div><span class="arrow" aria-hidden="true">›</span></div>
-</a>
-<a class="menu-link" href="kalkulace-dopravy.html" aria-label="Otevřít kalkulaci dopravy">
-<div class="menu-card card-orange"><div class="icon" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M4 13h25v20H4zM29 20h8l7 7v6H29z"/><circle cx="13" cy="35" r="4"/><circle cx="36" cy="35" r="4"/><path d="M34 22v6h7"/></svg></div><div class="card-text"><span class="card-title">Kalkulace dopravy</span><span class="card-description">Samostatná sekce pro kalkulaci dopravy.</span></div><span class="arrow" aria-hidden="true">›</span></div>
 </a>
 </nav>
 </div></main></div>
