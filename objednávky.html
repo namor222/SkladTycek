@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Objednávky | KovoHladil</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}body{display:none;margin:0;min-height:100vh;background:#f2f6fa;color:#10233f;font-family:Arial,sans-serif}
+main{width:min(980px,calc(100% - 32px));margin:42px auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:0 0 20px;border-bottom:1px solid #d5deea}
+h1{font-size:clamp(30px,5vw,46px);margin:0;font-weight:800}.back{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:0 22px;border:1px solid #d3deeb;border-radius:13px;background:#fff;color:#10233f;text-decoration:none;font-weight:800;font-size:17px}
+.panel{margin-top:24px;padding:26px;background:#fff;border:1px solid #d5deea;border-radius:18px;box-shadow:0 12px 30px rgba(23,43,69,.06)}
+.panel h2{margin:0 0 18px;font-size:25px}.tile{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:22px;border:1px solid #d5deea;border-left:5px solid #147be8;border-radius:14px;color:inherit;text-decoration:none;background:#fff}
+.tile:hover{border-color:#9bbce2;box-shadow:0 8px 22px rgba(23,43,69,.08)}.tile h3{margin:0 0 7px;font-size:21px}.tile p{margin:0;color:#6b7f99;font-size:16px}.arrow{font-size:28px;color:#147be8}
+#info{margin:20px 0;color:#a42828;font-weight:700}
+@media(max-width:600px){main{margin:22px auto}.panel{padding:16px}header{align-items:flex-start}.back{min-height:46px;padding:0 14px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Objednávky</h1><a class="back" href="index.html">← Menu</a></header>
+<p id="info" role="status"></p>
+<section class="panel" aria-labelledby="calcTitle">
+<h2 id="calcTitle">Kalkulace</h2>
+<a class="tile" href="kalkulace.html?v=techfix-20261201">
+<div><h3>Kalkulace výrobků</h3><p>Technologické údaje, výrobní postupy a cenové výpočty</p></div><span class="arrow" aria-hidden="true">→</span>
+</a>
+</section>
+</main>
+<script>
+const SUPABASE_URL="https://gmawlmsizglrnjmjegmx.supabase.co";
+const SUPABASE_KEY="sb_publishable_vR83XyBMZWGM5r7pf8GizA_AWRmgM9i";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+(async()=>{try{const {data:sessionData,error:sessionError}=await db.auth.getSession();if(sessionError||!sessionData.session){location.replace("login.html");return}const {data:userData,error:userError}=await db.auth.getUser();if(userError||!userData.user||userData.user.id!==sessionData.session.user.id){location.replace("login.html");return}const {data:person,error:roleError}=await db.from("uzivatele").select("role").eq("user_id",userData.user.id).maybeSingle();if(roleError||person?.role!=="vedeni"){location.replace("index.html");return}document.body.style.display="block"}catch(error){console.warn("Přístup k objednávkám zamítnut",error);location.replace("login.html")}})();
+</script>
+</body></html>
