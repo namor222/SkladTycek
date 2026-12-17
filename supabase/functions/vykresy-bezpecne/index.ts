@@ -89,7 +89,7 @@ Deno.serve(async (req: Request) => {
     const data = body as Record<string, unknown>;
     const a=data.akce;
     const par=data.parametry as Record<string,unknown>;
-    if(data.metoda!=="POST" || data.cesta!=="/functions/v1/vykresy-bezpecne" || !["seznam","seznam_nastaveni","nastavit_vyrobu","upravit_vyrobni_udaje","slozka","nahrat","nova_slozka","archiv","archivni_soubor","nastavit_revizi","nastavit_aktualni","odstranit_aktualni","odstranit_verzi","usporadat_revizni_slozky","upravit_metadata"].includes(String(a))) return odpoved({chyba:"Nepovolena operace."},403);
+    if(data.metoda!=="POST" || data.cesta!=="/functions/v1/vykresy-bezpecne" || !["seznam","seznam_nastaveni","udaje_slozky","ulozit_udaje_slozky","nastavit_vyrobu","slozka","nahrat","nova_slozka","archiv","archivni_soubor","nastavit_revizi","nastavit_aktualni","odstranit_aktualni","odstranit_verzi","usporadat_revizni_slozky","upravit_metadata"].includes(String(a))) return odpoved({chyba:"Nepovolena operace."},403);
     if(a==="seznam"||a==="seznam_nastaveni" ? par!==null : !par || typeof par!=="object" || typeof par.cislo!=="string" || !/^[0-9]{5}$/.test(par.cislo)) return odpoved({chyba:"Neplatne parametry."},400);
     if (!platnyVerejnyKlic(data.verejny_klic)) return odpoved({ chyba: "Neplatny verejny klic." }, 400);
     const verejnyKlic = {
@@ -141,7 +141,7 @@ Deno.serve(async (req: Request) => {
       if(roleError||!["vedeni","technologie"].includes(profil?.role??"")) return odpoved({chyba:"Pouze vedeni nebo technologie."},403);
       const bucket=admin.storage.from("vykresy");
       if(a==="seznam"){
-        const sloupce=profil.role==="vedeni"?"cislo,nazev,cislo_vykresu_zakaznika,material,hmotnost_kg,kusu_z_tycky_3m,hmotnost_odpadu_kg,vyrobni_bedna,cas_serizeni,cas_vyroby_kusu,mnozstvi_v_bedne,expedicni_bedna":"cislo";
+        const sloupce=profil.role==="vedeni"?"cislo,nazev,cislo_vykresu_zakaznika,material":"cislo";
         const {data:rows,error}=await admin.from("vykresy_slozky").select(sloupce).order("cislo").limit(10000);
         if(error)return odpoved({chyba:"Nelze nacist slozky."},500);
         return odpoved({overeno:true,data:rows});
@@ -156,23 +156,101 @@ Deno.serve(async (req: Request) => {
         return odpoved({overeno:true,data:{trasy:trasy||[],kooperace:kooperace||[]}});
       }
       const cislo=String(par.cislo);
-      if(a==="nastavit_vyrobu"){
-        if(profil.role!=="vedeni")return odpoved({chyba:"Postup výroby může spravovat pouze vedení."},403);
-        const weight=par.hmotnost_kg,operations=par.operace,coopIds=par.kooperace_typy;
-        if(!(weight===null||(typeof weight==="number"&&Number.isFinite(weight)&&weight>0&&weight<=1000000&&Number.isInteger(weight*1000000)))||!Array.isArray(operations)||operations.length<1||operations.length>50||operations.some(x=>!['odstredeni','odmasteni','kooperace'].includes(x))||!Array.isArray(coopIds)||coopIds.some(id=>!Number.isSafeInteger(id)||id<=0)||operations.filter(x=>x==='kooperace').length!==coopIds.length)return odpoved({chyba:"Zkontrolujte hmotnost, operace a vybrané kooperace."},400);
-        const {data:saved,error}=await admin.rpc("vykres_slozku_nastavit_vyrobu_v2",{p_user_id:userId,p_cislo:cislo,p_hmotnost_kg:weight,p_operace:operations,p_kooperace_typy:coopIds});
-        if(error)return odpoved({chyba:error.message||"Nastavení výroby nelze uložit."},400);
-        return odpoved({overeno:true,data:saved});
+
+      if(a==="udaje_slozky"||a==="ulozit_udaje_slozky"){
+        if(profil.role!=="vedeni")return odpoved({chyba:"Údaje složky může zobrazit a upravit pouze vedení."},403);
+        const {data:row,error:rowError}=await admin.from("vykresy_slozky_udaje").select("cislo,data").eq("cislo",cislo).maybeSingle();
+        if(rowError||!row)return odpoved({chyba:"Údaje složky nelze načíst."},404);
+        const {data:rateRow,error:rateError}=await admin.from("vykresy_kalkulacni_sazby").select("sazby").eq("id",1).single();
+        if(rateError||!rateRow)return odpoved({chyba:"Kalkulační sazby nelze načíst."},500);
+        const calculate=(d:Record<string,unknown>,r:Record<string,unknown>)=>{
+          const num=(v:unknown)=>typeof v==="number"&&Number.isFinite(v)?v:null;
+          const offer=(d.nabidka&&typeof d.nabidka==="object"?d.nabidka:{}) as Record<string,unknown>;
+          const prod=(d.vyroba&&typeof d.vyroba==="object"?d.vyroba:{}) as Record<string,unknown>;
+          const mat=(d.material&&typeof d.material==="object"?d.material:{}) as Record<string,unknown>;
+          const coops=Array.isArray(d.kooperace)?d.kooperace as Record<string,unknown>[]:[];
+          const batch=num(offer.ks_davka),price=num(offer.cena_kc_ks),fx=num(r.kurz_kc_za_eur);
+          const length=num(mat.delka_mm),allowance=num(mat.pridavek_mm),barEnd=num(mat.konec_tyce_mm);
+          const barWeight=num(mat.vaha_tyce_kg),netWeight=num(mat.cista_vaha_kg),materialRate=num(mat.cena_kc_kg),scrapRate=num(mat.cena_trisek_kc_kg);
+          const pieces=length!==null&&allowance!==null&&barEnd!==null&&length+allowance>0&&barEnd<3000?Math.floor((3000-barEnd)/(length+allowance)):null;
+          const grossWeight=pieces&&barWeight!==null?barWeight/pieces:null;
+          const wasteWeight=grossWeight!==null&&netWeight!==null?grossWeight-netWeight:null;
+          const machine=String(prod.stroj??"");
+          const machineRates=(r.stroje_kc_za_hod&&typeof r.stroje_kc_za_hod==="object"?r.stroje_kc_za_hod:{}) as Record<string,unknown>;
+          const setupHours=num(prod.serizeni_hod),pieceSeconds=num(prod.cas_kusu_s);
+          const setupRate=num(r.serizeni_kc_za_hod),machineRate=num(machineRates[machine]);
+          const setupCost=setupHours===0?0:setupHours!==null&&batch!==null&&batch>0&&setupRate!==null?setupHours*setupRate/batch:null;
+          const machineCost=pieceSeconds===0?0:pieceSeconds!==null&&machineRate!==null?pieceSeconds*machineRate/3600:machine==="KOO"?0:null;
+          const perHour=(rateKey:string,throughputKey:string)=>{
+            const rate=num(r[rateKey]),throughput=num(prod[throughputKey]);
+            return throughput===0?0:rate!==null&&throughput!==null&&throughput>0?rate/throughput:null;
+          };
+          const centrifugeCost=perHour("odstredeni_kc_za_hod","odstredeni_ks_hod");
+          const washCost=perHour("prani_kc_za_hod","prani_ks_hod");
+          const conserveCost=perHour("konzervace_kc_za_hod","konzervace_ks_hod");
+          const materialCost=grossWeight!==null&&materialRate!==null?grossWeight*materialRate:null;
+          const coopCost=coops.reduce((sum,c)=>sum+(num(c.cena_kc_ks)??0),0);
+          const coopDistance=coops.reduce((sum,c)=>sum+(num(c.km)??0),0);
+          const transportRate=num(r.kooperace_kc_za_km);
+          const transportCost=batch!==null&&batch>0&&transportRate!==null?coopDistance*transportRate/batch:null;
+          const scrapCredit=wasteWeight!==null&&scrapRate!==null?wasteWeight*scrapRate:null;
+          const costs=[setupCost,machineCost,centrifugeCost,washCost,conserveCost,materialCost,coopCost,transportCost,scrapCredit];
+          const total=costs.every(v=>v!==null)?setupCost!+machineCost!+(centrifugeCost??0)+(washCost??0)+(conserveCost??0)+materialCost!+coopCost+transportCost!-scrapCredit!:null;
+          const round=(v:number|null)=>v===null?null:Math.round((v+Number.EPSILON)*1e9)/1e9;
+          return {
+            cena_eur_ks:price!==null&&fx!==null&&fx>0?round(price/fx):null,
+            kusu_z_tycky_3m:pieces,
+            hruba_vaha_kg:round(grossWeight),
+            hmotnost_odpadu_kg:round(wasteWeight),
+            naklady_kc_ks:{serizeni:round(setupCost),stroj:round(machineCost),odstredeni:round(centrifugeCost),prani:round(washCost),konzervace:round(conserveCost),material:round(materialCost),kooperace:round(coopCost),doprava_kooperace:round(transportCost),zapoctene_trisky:round(scrapCredit),kalkulace:round(total)},
+            pravidla:{
+              kusu_z_tycky_3m:"FLOOR((3000 − konec tyče) / (délka kusu + přídavek))",
+              hruba_vaha_kg:"Váha tyče / počet kusů z tyče",
+              hmotnost_odpadu_kg:"Hrubá váha jednoho kusu − čistá váha jednoho kusu",
+              cena_eur_ks:"Cena v Kč / kurz Kč za EUR",
+              serizeni:"Sazba seřízení × hodiny seřízení / kusy v dávce",
+              stroj:"Čas kusu v sekundách × hodinová sazba stroje / 3600",
+              operace:"Hodinová sazba operace / kusy za hodinu; při nule se náklad neúčtuje",
+              kooperace:"Součet cen kooperací za kus",
+              doprava_kooperace:"Součet kilometrů kooperací × sazba za kilometr / kusy v dávce",
+              kalkulace:"Seřízení + stroj + odstředění + praní + konzervace + materiál + kooperace + doprava − hodnota třísek"
+            }
+          };
+        };
+        const normalizeText=(v:unknown,max:number)=>v===null||(typeof v==="string"&&v.length<=max&&!/[\u0000-\u001f\u007f]/.test(v));
+        const validNumber=(v:unknown,max=100000000)=>v===null||(typeof v==="number"&&Number.isFinite(v)&&v>=0&&v<=max);
+        if(a==="udaje_slozky"){
+          const {data:basic,error:basicError}=await admin.from("vykresy_slozky").select("cislo,nazev,cislo_vykresu_zakaznika,material").eq("cislo",cislo).maybeSingle();
+          if(basicError)return odpoved({chyba:"Základní údaje výkresu nelze načíst."},500);
+          const vypocet=calculate(row.data,rateRow.sazby as Record<string,unknown>);
+          const {error:saveError}=await admin.from("vykresy_slozky_udaje").update({vypocet,updated_at:new Date().toISOString()}).eq("cislo",cislo);
+          if(saveError)return odpoved({chyba:"Výpočet nelze uložit do Supabase."},500);
+          return odpoved({overeno:true,data:{cislo,data:row.data,vypocet,zaklad:basic}});
+        }
+        const d=par.data;
+        if(!d||typeof d!=="object"||Array.isArray(d)||JSON.stringify(d).length>16000)return odpoved({chyba:"Údaje jsou neplatné nebo příliš rozsáhlé."},400);
+        const groups=["nabidka","vyroba","material","baleni"];
+        if(groups.some(g=>!d[g]||typeof d[g]!=="object"||Array.isArray(d[g]))||!Array.isArray(d.kooperace)||d.kooperace.length>5)return odpoved({chyba:"Zkontrolujte všechny části údajů."},400);
+        const textFields:Record<string,string[]>={nabidka:["datum_pop","plati_do","termin_vyroby","cislo_nabidky","zakaznik_kod","rok","poradi","data_zakaznik"],vyroba:["stroj","opracovani"],material:["polozka","nazev"],baleni:["typ_klt_vyroba","typ_klt_expedice"]};
+        for(const [g,keys] of Object.entries(textFields)){const o=d[g] as Record<string,unknown>;for(const k of keys)if(!normalizeText(o[k],240))return odpoved({chyba:"Textové údaje překračují povolenou délku."},400);}
+        const numFields:Record<string,string[]>={nabidka:["kusu_rok","ks_davka","cena_kc_ks"],vyroba:["serizeni_hod","cas_kusu_s","vzorky","odstredeni_ks_hod","prani_ks_hod","konzervace_ks_hod","kusu_smena"],material:["rozmer_mm","cena_kc_kg","delka_mm","pridavek_mm","konec_tyce_mm","cista_vaha_kg","vaha_tyce_kg","cena_trisek_kc_kg","cena_koncu_tyce_kc_kg"],baleni:["kusu_klt_vyroba","vaha_klt_vyroba_kg","kusu_klt_expedice","vaha_klt_expedice_kg"]};
+        for(const [g,keys] of Object.entries(numFields)){const o=d[g] as Record<string,unknown>;for(const k of keys)if(!validNumber(o[k],k.includes("vaha")||k.includes("kg")?1000000:100000000))return odpoved({chyba:"Číselné údaje musí být nezáporná čísla."},400);}
+        const machines=["","0","10","20","32","KOO"];
+        if(!machines.includes(String((d.vyroba as Record<string,unknown>).stroj)))return odpoved({chyba:"Vyberte platný stroj."},400);
+        for(const c of d.kooperace as Record<string,unknown>[]){
+          if(!c||typeof c!=="object"||!normalizeText(c.kod_dodavatele,80)||!normalizeText(c.popis,240)||!validNumber(c.cena_kc_ks,100000000)||!validNumber(c.km,100000000))return odpoved({chyba:"Zkontrolujte údaje kooperací."},400);
+        }
+        const vypocet=calculate(d,rateRow.sazby as Record<string,unknown>);
+        const {data:saved,error:saveError}=await admin.from("vykresy_slozky_udaje").update({data:d,vypocet,updated_at:new Date().toISOString(),updated_by:userId}).eq("cislo",cislo).select("cislo,data,vypocet").single();
+        if(saveError||!saved)return odpoved({chyba:"Údaje ani výpočet se nepodařilo uložit."},500);
+        return odpoved({overeno:true,data:{...saved,zaklad:null}});
       }
-      if(a==="upravit_vyrobni_udaje"){
-        if(profil.role!=="vedeni")return odpoved({chyba:"Výrobní údaje může upravovat pouze vedení."},403);
-        const nullableInteger=(value:unknown)=>value===null||(typeof value==="number"&&Number.isSafeInteger(value)&&value>=0&&value<=100000000);
-        const waste=par.hmotnost_odpadu_kg;
-        const nullableText=(value:unknown,max:number)=>typeof value==="string"&&value.length<=max&&!/[\u0000-\u001f\u007f]/.test(value);
-        if(!nullableInteger(par.kusu_z_tycky_3m)||!(waste===null||(typeof waste==="number"&&Number.isFinite(waste)&&waste>=0&&waste<=1000000&&Math.round(waste*1e6)===waste*1e6))||!nullableText(par.vyrobni_bedna,160)||!nullableText(par.cas_serizeni,80)||!nullableText(par.cas_vyroby_kusu,80)||!nullableInteger(par.mnozstvi_v_bedne)||!nullableText(par.expedicni_bedna,160))return odpoved({chyba:"Zkontrolujte zadané výrobní a balicí údaje."},400);
-        const values={kusu_z_tycky_3m:par.kusu_z_tycky_3m,hmotnost_odpadu_kg:waste,vyrobni_bedna:(par.vyrobni_bedna as string).trim(),cas_serizeni:(par.cas_serizeni as string).trim(),cas_vyroby_kusu:(par.cas_vyroby_kusu as string).trim(),mnozstvi_v_bedne:par.mnozstvi_v_bedne,expedicni_bedna:(par.expedicni_bedna as string).trim()};
-        const {data:saved,error}=await admin.from("vykresy_slozky").update(values).eq("cislo",cislo).select("cislo,kusu_z_tycky_3m,hmotnost_odpadu_kg,vyrobni_bedna,cas_serizeni,cas_vyroby_kusu,mnozstvi_v_bedne,expedicni_bedna").single();
-        if(error||!saved)return odpoved({chyba:"Výrobní a balicí údaje se nepodařilo uložit."},500);
+            if(a==="nastavit_vyrobu"){
+        if(profil.role!=="vedeni")return odpoved({chyba:"Postup výroby může spravovat pouze vedení."},403);
+        const operations=par.operace,coopIds=par.kooperace_typy;
+        if(!Array.isArray(operations)||operations.length<1||operations.length>50||operations.some(x=>!['odstredeni','odmasteni','kooperace'].includes(x))||!Array.isArray(coopIds)||coopIds.some(id=>!Number.isSafeInteger(id)||id<=0)||operations.filter(x=>x==='kooperace').length!==coopIds.length)return odpoved({chyba:"Zkontrolujte operace a vybrané kooperace."},400);
+        const {data:saved,error}=await admin.rpc("vykres_slozku_nastavit_vyrobu_v2",{p_user_id:userId,p_cislo:cislo,p_hmotnost_kg:null,p_operace:operations,p_kooperace_typy:coopIds});
+        if(error)return odpoved({chyba:error.message||"Nastavení výroby nelze uložit."},400);
         return odpoved({overeno:true,data:saved});
       }
       if(a==="upravit_metadata"){
@@ -187,6 +265,9 @@ Deno.serve(async (req: Request) => {
       if(a==="nova_slozka"){
         const {error}=await admin.from("vykresy_slozky").insert({cislo});
         if(error)return odpoved({chyba:error.code==="23505"?"Slozka jiz existuje.":"Slozku nelze vytvorit."},409);
+        const emptyData={nabidka:{datum_pop:null,plati_do:null,termin_vyroby:null,cislo_nabidky:null,zakaznik_kod:null,rok:null,poradi:null,cena_kc_ks:null,kusu_rok:null,ks_davka:null,data_zakaznik:null},vyroba:{stroj:"",serizeni_hod:null,cas_kusu_s:null,vzorky:null,opracovani:null,odstredeni_ks_hod:null,prani_ks_hod:null,konzervace_ks_hod:null,kusu_smena:null},material:{polozka:null,rozmer_mm:null,nazev:null,cena_kc_kg:null,delka_mm:null,pridavek_mm:null,konec_tyce_mm:null,cista_vaha_kg:null,vaha_tyce_kg:null,cena_trisek_kc_kg:null,cena_koncu_tyce_kc_kg:null},baleni:{kusu_klt_vyroba:null,typ_klt_vyroba:null,vaha_klt_vyroba_kg:null,kusu_klt_expedice:null,typ_klt_expedice:null,vaha_klt_expedice_kg:null},kooperace:[]};
+        const {error:detailError}=await admin.from("vykresy_slozky_udaje").insert({cislo,data:emptyData,vypocet:{},updated_by:userId});
+        if(detailError){await admin.from("vykresy_slozky").delete().eq("cislo",cislo);return odpoved({chyba:"Slozku se nepodarilo inicializovat."},500);}
         return odpoved({overeno:true});
       }
       const {data:folder,error:fe}=await admin.from("vykresy_slozky").select("cislo").eq("cislo",cislo).maybeSingle();
@@ -348,5 +429,7 @@ Deno.serve(async (req: Request) => {
     } catch {return odpoved({chyba:"Operace selhala."},400);}
   } catch {return odpoved({chyba:"Neplatny pozadavek."},400);}
 });
+
+
 
 
