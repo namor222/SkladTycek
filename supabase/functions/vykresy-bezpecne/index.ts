@@ -89,7 +89,7 @@ Deno.serve(async (req: Request) => {
     const data = body as Record<string, unknown>;
     const a=data.akce;
     const par=data.parametry as Record<string,unknown>;
-    if(data.metoda!=="POST" || data.cesta!=="/functions/v1/vykresy-bezpecne" || !["seznam","seznam_nastaveni","nastavit_vyrobu","slozka","nahrat","nova_slozka","archiv","archivni_soubor","nastavit_revizi","nastavit_aktualni","odstranit_aktualni","odstranit_verzi","usporadat_revizni_slozky","upravit_metadata"].includes(String(a))) return odpoved({chyba:"Nepovolena operace."},403);
+    if(data.metoda!=="POST" || data.cesta!=="/functions/v1/vykresy-bezpecne" || !["seznam","seznam_nastaveni","nastavit_vyrobu","upravit_vyrobni_udaje","slozka","nahrat","nova_slozka","archiv","archivni_soubor","nastavit_revizi","nastavit_aktualni","odstranit_aktualni","odstranit_verzi","usporadat_revizni_slozky","upravit_metadata"].includes(String(a))) return odpoved({chyba:"Nepovolena operace."},403);
     if(a==="seznam"||a==="seznam_nastaveni" ? par!==null : !par || typeof par!=="object" || typeof par.cislo!=="string" || !/^[0-9]{5}$/.test(par.cislo)) return odpoved({chyba:"Neplatne parametry."},400);
     if (!platnyVerejnyKlic(data.verejny_klic)) return odpoved({ chyba: "Neplatny verejny klic." }, 400);
     const verejnyKlic = {
@@ -141,7 +141,7 @@ Deno.serve(async (req: Request) => {
       if(roleError||!["vedeni","technologie"].includes(profil?.role??"")) return odpoved({chyba:"Pouze vedeni nebo technologie."},403);
       const bucket=admin.storage.from("vykresy");
       if(a==="seznam"){
-        const sloupce=profil.role==="vedeni"?"cislo,nazev,cislo_vykresu_zakaznika,material,hmotnost_kg":"cislo";
+        const sloupce=profil.role==="vedeni"?"cislo,nazev,cislo_vykresu_zakaznika,material,hmotnost_kg,kusu_z_tycky_3m,hmotnost_odpadu_kg,vyrobni_bedna,cas_serizeni,cas_vyroby_kusu,mnozstvi_v_bedne,expedicni_bedna":"cislo";
         const {data:rows,error}=await admin.from("vykresy_slozky").select(sloupce).order("cislo").limit(10000);
         if(error)return odpoved({chyba:"Nelze nacist slozky."},500);
         return odpoved({overeno:true,data:rows});
@@ -162,6 +162,17 @@ Deno.serve(async (req: Request) => {
         if(!(weight===null||(typeof weight==="number"&&Number.isFinite(weight)&&weight>0&&weight<=1000000&&Number.isInteger(weight*1000000)))||!Array.isArray(operations)||operations.length<1||operations.length>50||operations.some(x=>!['odstredeni','odmasteni','kooperace'].includes(x))||!Array.isArray(coopIds)||coopIds.some(id=>!Number.isSafeInteger(id)||id<=0)||operations.filter(x=>x==='kooperace').length!==coopIds.length)return odpoved({chyba:"Zkontrolujte hmotnost, operace a vybrané kooperace."},400);
         const {data:saved,error}=await admin.rpc("vykres_slozku_nastavit_vyrobu_v2",{p_user_id:userId,p_cislo:cislo,p_hmotnost_kg:weight,p_operace:operations,p_kooperace_typy:coopIds});
         if(error)return odpoved({chyba:error.message||"Nastavení výroby nelze uložit."},400);
+        return odpoved({overeno:true,data:saved});
+      }
+      if(a==="upravit_vyrobni_udaje"){
+        if(profil.role!=="vedeni")return odpoved({chyba:"Výrobní údaje může upravovat pouze vedení."},403);
+        const nullableInteger=(value:unknown)=>value===null||(typeof value==="number"&&Number.isSafeInteger(value)&&value>=0&&value<=100000000);
+        const waste=par.hmotnost_odpadu_kg;
+        const nullableText=(value:unknown,max:number)=>typeof value==="string"&&value.length<=max&&!/[\u0000-\u001f\u007f]/.test(value);
+        if(!nullableInteger(par.kusu_z_tycky_3m)||!(waste===null||(typeof waste==="number"&&Number.isFinite(waste)&&waste>=0&&waste<=1000000&&Math.round(waste*1e6)===waste*1e6))||!nullableText(par.vyrobni_bedna,160)||!nullableText(par.cas_serizeni,80)||!nullableText(par.cas_vyroby_kusu,80)||!nullableInteger(par.mnozstvi_v_bedne)||!nullableText(par.expedicni_bedna,160))return odpoved({chyba:"Zkontrolujte zadané výrobní a balicí údaje."},400);
+        const values={kusu_z_tycky_3m:par.kusu_z_tycky_3m,hmotnost_odpadu_kg:waste,vyrobni_bedna:(par.vyrobni_bedna as string).trim(),cas_serizeni:(par.cas_serizeni as string).trim(),cas_vyroby_kusu:(par.cas_vyroby_kusu as string).trim(),mnozstvi_v_bedne:par.mnozstvi_v_bedne,expedicni_bedna:(par.expedicni_bedna as string).trim()};
+        const {data:saved,error}=await admin.from("vykresy_slozky").update(values).eq("cislo",cislo).select("cislo,kusu_z_tycky_3m,hmotnost_odpadu_kg,vyrobni_bedna,cas_serizeni,cas_vyroby_kusu,mnozstvi_v_bedne,expedicni_bedna").single();
+        if(error||!saved)return odpoved({chyba:"Výrobní a balicí údaje se nepodařilo uložit."},500);
         return odpoved({overeno:true,data:saved});
       }
       if(a==="upravit_metadata"){
