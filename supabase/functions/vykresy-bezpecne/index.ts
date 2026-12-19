@@ -89,7 +89,7 @@ Deno.serve(async (req: Request) => {
     const data = body as Record<string, unknown>;
     const a=data.akce;
     const par=data.parametry as Record<string,unknown>;
-    if(data.metoda!=="POST" || data.cesta!=="/functions/v1/vykresy-bezpecne" || !["zakaznici","seznam","seznam_nastaveni","sazby","ulozit_sazby","ulozit_sazbu_kooperace","udaje_slozky","ulozit_udaje_slozky","nastavit_vyrobu","slozka","nahrat","nova_slozka","archiv","archivni_soubor","nastavit_revizi","nastavit_aktualni","odstranit_aktualni","odstranit_verzi","usporadat_revizni_slozky","upravit_metadata"].includes(String(a))) return odpoved({chyba:"Nepovolena operace."},403);
+    if(data.metoda!=="POST" || data.cesta!=="/functions/v1/vykresy-bezpecne" || !["zakaznici","ulozit_zakaznika","seznam","seznam_nastaveni","sazby","ulozit_sazby","ulozit_sazbu_kooperace","udaje_slozky","ulozit_udaje_slozky","nastavit_vyrobu","slozka","nahrat","nova_slozka","archiv","archivni_soubor","nastavit_revizi","nastavit_aktualni","odstranit_aktualni","odstranit_verzi","usporadat_revizni_slozky","upravit_metadata"].includes(String(a))) return odpoved({chyba:"Nepovolena operace."},403);
     if(a==="ulozit_sazby" ? (!par || typeof par!=="object" || Array.isArray(par)) : (a==="zakaznici" || a==="seznam" || a==="seznam_nastaveni" || a==="sazby" ? par!==null : !par || typeof par!=="object" || Array.isArray(par) || typeof par.cislo!=="string" || !/^[0-9]{5}$/.test(par.cislo))) return odpoved({chyba:"Neplatne parametry."},400);
     if (!platnyVerejnyKlic(data.verejny_klic)) return odpoved({ chyba: "Neplatny verejny klic." }, 400);
     const verejnyKlic = {
@@ -139,7 +139,16 @@ Deno.serve(async (req: Request) => {
 
       const {data:profil,error:roleError}=await admin.from("uzivatele").select("role").eq("user_id",userId).maybeSingle();
       if(roleError||!["vedeni","technologie"].includes(profil?.role??"")) return odpoved({chyba:"Pouze vedeni nebo technologie."},403);
-      if(a==="zakaznici"){if(profil.role!=="vedeni")return odpoved({chyba:"Pouze vedení."},403);const {data:rows,error}=await admin.from("objednavky_zakaznici").select("cislo,nazev,vzdalenost_km").order("cislo");if(error)return odpoved({chyba:"Zákazníky nelze načíst."},500);return odpoved({overeno:true,data:rows});}
+      if(a==="zakaznici"||a==="ulozit_zakaznika"){
+        if(profil.role!=="vedeni")return odpoved({chyba:"Pouze vedení."},403);
+        if(a==="zakaznici"){const {data:rows,error}=await admin.from("objednavky_zakaznici").select("*").order("cislo");if(error)return odpoved({chyba:"Zákazníky nelze načíst."},500);return odpoved({overeno:true,data:rows});}
+        const fields=["nazev","vzdalenost_km","ico","dic","splatnost_f","ulice","mesto","fakturace","kontakt","telefon","email","web","splatnost_faktur","telefon_druhy","datova_schranka"];
+        if(typeof par.cislo!=="string"||!par.cislo.trim()||par.cislo.length>30)return odpoved({chyba:"Zadejte označení zákazníka."},400);
+        const row={cislo:par.cislo.trim()};
+        for(const k of fields){const v=par[k];if(k==="nazev"){if(typeof v!=="string"||!v.trim()||v.length>240)return odpoved({chyba:"Název firmy je povinný."},400);row[k]=v.trim()}else if(k==="vzdalenost_km"){if(v!==null&&(typeof v!=="number"||!Number.isFinite(v)||v<0||v>100000))return odpoved({chyba:"Kilometry musí být nezáporné číslo."},400);row[k]=v}else{if(v!==null&&typeof v!=="string")return odpoved({chyba:"Neplatná hodnota."},400);row[k]=typeof v==="string"?v.trim():null}}
+        const {data:saved,error}=await admin.from("objednavky_zakaznici").upsert(row,{onConflict:"cislo"}).select("*").single();
+        if(error)return odpoved({chyba:"Zákazníka nelze uložit."},500);return odpoved({overeno:true,data:saved});
+      }
       const bucket=admin.storage.from("vykresy");
       if(a==="seznam"){
         const sloupce=profil.role==="vedeni"?"cislo,nazev,cislo_vykresu_zakaznika,material":"cislo";
