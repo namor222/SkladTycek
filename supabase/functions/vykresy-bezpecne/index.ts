@@ -89,8 +89,8 @@ Deno.serve(async (req: Request) => {
     const data = body as Record<string, unknown>;
     const a=data.akce;
     const par=data.parametry as Record<string,unknown>;
-    if(data.metoda!=="POST" || data.cesta!=="/functions/v1/vykresy-bezpecne" || !["zakaznici","ulozit_zakaznika","seznam","seznam_nastaveni","sazby","ulozit_sazby","ulozit_sazbu_kooperace","udaje_slozky","ulozit_udaje_slozky","nastavit_vyrobu","slozka","nahrat","nova_slozka","archiv","archivni_soubor","nastavit_revizi","nastavit_aktualni","odstranit_aktualni","odstranit_verzi","usporadat_revizni_slozky","upravit_metadata"].includes(String(a))) return odpoved({chyba:"Nepovolena operace."},403);
-    if(a==="ulozit_sazby" ? (!par || typeof par!=="object" || Array.isArray(par)) : (a==="zakaznici" || a==="seznam" || a==="seznam_nastaveni" || a==="sazby" ? par!==null : !par || typeof par!=="object" || Array.isArray(par) || typeof par.cislo!=="string" || !/^[0-9]{5}$/.test(par.cislo))) return odpoved({chyba:"Neplatne parametry."},400);
+    if(data.metoda!=="POST" || data.cesta!=="/functions/v1/vykresy-bezpecne" || !["zakaznici","kalkulace_list_d","ulozit_zakaznika","materialy","ulozit_material","pridat_material","seznam","seznam_nastaveni","sazby","ulozit_sazby","ulozit_sazbu_kooperace","udaje_slozky","ulozit_udaje_slozky","nastavit_vyrobu","slozka","nahrat","nova_slozka","archiv","archivni_soubor","nastavit_revizi","nastavit_aktualni","odstranit_aktualni","odstranit_verzi","usporadat_revizni_slozky","upravit_metadata"].includes(String(a))) return odpoved({chyba:"Nepovolena operace."},403);
+    if(a==="ulozit_material" || a==="pridat_material" ? (!par || typeof par!=="object" || Array.isArray(par)) : (a==="ulozit_sazby" ? (!par || typeof par!=="object" || Array.isArray(par)) : (a==="zakaznici" || a==="materialy" || a==="seznam" || a==="seznam_nastaveni" || a==="sazby" || a==="kalkulace_list_d" ? par!==null : !par || typeof par!=="object" || Array.isArray(par) || typeof par.cislo!=="string" || !/^[0-9]{5}$/.test(par.cislo)))) return odpoved({chyba:"Neplatne parametry."},400);
     if (!platnyVerejnyKlic(data.verejny_klic)) return odpoved({ chyba: "Neplatny verejny klic." }, 400);
     const verejnyKlic = {
       kty: "EC", crv: "P-256", x: data.verejny_klic.x, y: data.verejny_klic.y,
@@ -142,12 +142,40 @@ Deno.serve(async (req: Request) => {
       if(a==="zakaznici"||a==="ulozit_zakaznika"){
         if(profil.role!=="vedeni")return odpoved({chyba:"Pouze vedení."},403);
         if(a==="zakaznici"){const {data:rows,error}=await admin.from("objednavky_zakaznici").select("*").order("cislo");if(error)return odpoved({chyba:"Zákazníky nelze načíst."},500);return odpoved({overeno:true,data:rows});}
-        const fields=["nazev","vzdalenost_km","ico","dic","splatnost_f","ulice","mesto","fakturace","kontakt","telefon","email","web","splatnost_faktur","telefon_druhy","datova_schranka"];
+        const fields=["nazev","vzdalenost_km","ico","dic","splatnost_f","ulice","mesto","fakturace","kontakt","telefon","email","fakturace_kontakt","fakturace_telefon","fakturace_email","dodaci_kontakt","dodaci_telefon","dodaci_email","web","splatnost_faktur","telefon_druhy","datova_schranka"];
         if(typeof par.cislo!=="string"||!par.cislo.trim()||par.cislo.length>30)return odpoved({chyba:"Zadejte označení zákazníka."},400);
         const row={cislo:par.cislo.trim()};
         for(const k of fields){const v=par[k];if(k==="nazev"){if(typeof v!=="string"||!v.trim()||v.length>240)return odpoved({chyba:"Název firmy je povinný."},400);row[k]=v.trim()}else if(k==="vzdalenost_km"){if(v!==null&&(typeof v!=="number"||!Number.isFinite(v)||v<0||v>100000))return odpoved({chyba:"Kilometry musí být nezáporné číslo."},400);row[k]=v}else{if(v!==null&&typeof v!=="string")return odpoved({chyba:"Neplatná hodnota."},400);row[k]=typeof v==="string"?v.trim():null}}
         const {data:saved,error}=await admin.from("objednavky_zakaznici").upsert(row,{onConflict:"cislo"}).select("*").single();
         if(error)return odpoved({chyba:"Zákazníka nelze uložit."},500);return odpoved({overeno:true,data:saved});
+      }
+      if(a==="materialy"||a==="ulozit_material"||a==="pridat_material"){
+        if(profil.role!=="vedeni")return odpoved({chyba:"Materiál může zobrazit a upravovat pouze vedení."},403);
+        if(a==="materialy"){
+          const {data:rows,error}=await admin.from("objednavky_materialy").select("id,excel_row,poradi,cells,updated_at").order("poradi").limit(1000);
+          if(error)return odpoved({chyba:"Seznam materiálu nelze načíst."},500);
+          return odpoved({overeno:true,data:rows});
+        }
+        const cells=par.cells;
+        if(!Array.isArray(cells)||cells.length!==26||cells.some(v=>typeof v!=="string"||v.length>1000)||!String(cells[2]??"").trim())return odpoved({chyba:"Vyplňte položku a zkontrolujte hodnoty."},400);
+        if(a==="ulozit_material"){
+          if(!Number.isSafeInteger(par.id)||par.id<=0)return odpoved({chyba:"Záznam materiálu nebyl nalezen."},400);
+          const {data:saved,error}=await admin.from("objednavky_materialy").update({cells,updated_at:new Date().toISOString(),updated_by:userId}).eq("id",par.id).select("id,excel_row,poradi,cells,updated_at").maybeSingle();
+          if(error||!saved)return odpoved({chyba:"Záznam materiálu nelze uložit."},500);
+          return odpoved({overeno:true,data:saved});
+        }
+        const {data:last,error:le}=await admin.from("objednavky_materialy").select("excel_row,poradi").order("poradi",{ascending:false}).limit(1);
+        if(le)return odpoved({chyba:"Nelze určit pořadí nového záznamu."},500);
+        const nextRow=(last?.[0]?.excel_row??5)+1,nextOrder=(last?.[0]?.poradi??5)+1;
+        const {data:saved,error}=await admin.from("objednavky_materialy").insert({excel_row:nextRow,poradi:nextOrder,cells,updated_by:userId}).select("id,excel_row,poradi,cells,updated_at").single();
+        if(error||!saved)return odpoved({chyba:"Nový záznam materiálu nelze uložit."},500);
+        return odpoved({overeno:true,data:saved});
+      }
+      if(a==="kalkulace_list_d"){
+        if(profil.role!=="vedeni")return odpoved({chyba:"Kalkulaci listu D může zobrazit pouze vedení."},403);
+        const {data:sheet,error:sheetError}=await admin.from("kalkulace_list_d").select("data,radku,sloupcu,updated_at").eq("id",1).maybeSingle();
+        if(sheetError||!sheet)return odpoved({chyba:"Data kalkulace z listu D nelze načíst."},500);
+        return odpoved({overeno:true,data:sheet});
       }
       const bucket=admin.storage.from("vykresy");
       if(a==="seznam"){
