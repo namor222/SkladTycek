@@ -89,8 +89,10 @@ Deno.serve(async (req: Request) => {
     const data = body as Record<string, unknown>;
     const a=data.akce;
     const par=data.parametry as Record<string,unknown>;
-    if(data.metoda!=="POST" || data.cesta!=="/functions/v1/vykresy-bezpecne" || !["zakaznici","kalkulace_list_d","ulozit_zakaznika","materialy","ulozit_material","pridat_material","seznam","seznam_nastaveni","sazby","ulozit_sazby","ulozit_sazbu_kooperace","udaje_slozky","ulozit_udaje_slozky","nastavit_vyrobu","slozka","nahrat","nova_slozka","archiv","archivni_soubor","nastavit_revizi","nastavit_aktualni","odstranit_aktualni","odstranit_verzi","usporadat_revizni_slozky","upravit_metadata"].includes(String(a))) return odpoved({chyba:"Nepovolena operace."},403);
-    if(a==="ulozit_material" || a==="pridat_material" ? (!par || typeof par!=="object" || Array.isArray(par)) : (a==="ulozit_sazby" ? (!par || typeof par!=="object" || Array.isArray(par)) : (a==="zakaznici" || a==="materialy" || a==="seznam" || a==="seznam_nastaveni" || a==="sazby" || a==="kalkulace_list_d" ? par!==null : !par || typeof par!=="object" || Array.isArray(par) || typeof par.cislo!=="string" || !/^[0-9]{5}$/.test(par.cislo)))) return odpoved({chyba:"Neplatne parametry."},400);
+    if(data.metoda!=="POST" || data.cesta!=="/functions/v1/vykresy-bezpecne" || !["zakaznici","kalkulace_list_d","ulozit_kalkulace_list_d","ulozit_zakaznika","materialy","ulozit_material","pridat_material","seznam","seznam_nastaveni","sazby","ulozit_sazby","ulozit_sazbu_kooperace","udaje_slozky","ulozit_udaje_slozky","nastavit_vyrobu","slozka","nahrat","nova_slozka","archiv","archivni_soubor","nastavit_revizi","nastavit_aktualni","odstranit_aktualni","odstranit_verzi","usporadat_revizni_slozky","upravit_metadata"].includes(String(a))) return odpoved({chyba:"Nepovolena operace."},403);
+    const readActions=["zakaznici","materialy","seznam","seznam_nastaveni","sazby","kalkulace_list_d"];
+    const objectActions=["ulozit_material","pridat_material","ulozit_sazby","ulozit_kalkulace_list_d"];
+    if(readActions.includes(String(a))?par!==null:objectActions.includes(String(a))?(!par||typeof par!=="object"||Array.isArray(par)):(!par||typeof par!=="object"||Array.isArray(par)||typeof par.cislo!=="string"||!/^[0-9]{5}$/.test(par.cislo)))return odpoved({chyba:"Neplatne parametry."},400);
     if (!platnyVerejnyKlic(data.verejny_klic)) return odpoved({ chyba: "Neplatny verejny klic." }, 400);
     const verejnyKlic = {
       kty: "EC", crv: "P-256", x: data.verejny_klic.x, y: data.verejny_klic.y,
@@ -176,6 +178,14 @@ Deno.serve(async (req: Request) => {
         const {data:sheet,error:sheetError}=await admin.from("kalkulace_list_d").select("data,radku,sloupcu,updated_at").eq("id",1).maybeSingle();
         if(sheetError||!sheet)return odpoved({chyba:"Data kalkulace z listu D nelze načíst."},500);
         return odpoved({overeno:true,data:sheet});
+      }
+      if(a==="ulozit_kalkulace_list_d"){
+        if(profil.role!=="vedeni")return odpoved({chyba:"Kalkulaci listu D může upravit pouze vedení."},403);
+        const rows=par.data;
+        if(!Array.isArray(rows)||rows.length!==275||rows.some(row=>!Array.isArray(row)||row.length!==92||row.some(cell=>cell!==null&&(typeof cell==="string"?cell.length>10000:typeof cell!=="number"||!Number.isFinite(cell)))))return odpoved({chyba:"Data listu D mají neplatný rozsah nebo obsah."},400);
+        const {data:saved,error}=await admin.from("kalkulace_list_d").update({data:rows,updated_at:new Date().toISOString(),updated_by:userId}).eq("id",1).select("radku,sloupcu,updated_at").maybeSingle();
+        if(error||!saved)return odpoved({chyba:"Data listu D nelze uložit."},500);
+        return odpoved({overeno:true,data:saved});
       }
       const bucket=admin.storage.from("vykresy");
       if(a==="seznam"){
