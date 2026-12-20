@@ -180,13 +180,14 @@ Deno.serve(async (req: Request) => {
           admin.from("objednavky_zakaznici").select("cislo,nazev").order("cislo").limit(1000),
         ]);
         if(sheetError||!sheet||customersError)return odpoved({chyba:"Data kalkulace nebo zákazníků nelze načíst."},500);
-        return odpoved({overeno:true,data:{sheet,zakaznici:customers||[]}});
+        return odpoved({overeno:true,data:{data:sheet.data,radku:sheet.radku,sloupcu:sheet.sloupcu,updated_at:sheet.updated_at,zakaznici:customers||[]}});
       }
       if(a==="ulozit_kalkulace_list_d"){
         if(profil.role!=="vedeni")return odpoved({chyba:"Kalkulaci listu D může upravit pouze vedení."},403);
         const rows=par.data;
-        if(!Array.isArray(rows)||rows.length!==275||rows.some(row=>!Array.isArray(row)||row.length!==92||row.some(cell=>cell!==null&&(typeof cell==="string"?cell.length>10000:typeof cell!=="number"||!Number.isFinite(cell)))))return odpoved({chyba:"Data listu D mají neplatný rozsah nebo obsah."},400);
-        const {data:saved,error}=await admin.from("kalkulace_list_d").update({data:rows,updated_at:new Date().toISOString(),updated_by:userId}).eq("id",1).select("radku,sloupcu,updated_at").maybeSingle();
+        const width=Array.isArray(rows)&&Array.isArray(rows[0])?rows[0].length:0;
+        if(!Array.isArray(rows)||rows.length<1||rows.length>10000||width<1||width>200||rows.some(row=>!Array.isArray(row)||row.length!==width||row.some(cell=>cell!==null&&(typeof cell==="string"?cell.length>10000:typeof cell!=="number"||!Number.isFinite(cell)))))return odpoved({chyba:"Data listu D mají neplatný rozsah nebo obsah."},400);
+        const {data:saved,error}=await admin.from("kalkulace_list_d").update({data:rows,radku:rows.length,sloupcu:width,updated_at:new Date().toISOString(),updated_by:userId}).eq("id",1).select("radku,sloupcu,updated_at").maybeSingle();
         if(error||!saved)return odpoved({chyba:"Data listu D nelze uložit."},500);
         return odpoved({overeno:true,data:saved});
       }
