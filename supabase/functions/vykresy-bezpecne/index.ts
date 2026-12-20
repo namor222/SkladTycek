@@ -175,9 +175,12 @@ Deno.serve(async (req: Request) => {
       }
       if(a==="kalkulace_list_d"){
         if(profil.role!=="vedeni")return odpoved({chyba:"Kalkulaci listu D může zobrazit pouze vedení."},403);
-        const {data:sheet,error:sheetError}=await admin.from("kalkulace_list_d").select("data,radku,sloupcu,updated_at").eq("id",1).maybeSingle();
-        if(sheetError||!sheet)return odpoved({chyba:"Data kalkulace z listu D nelze načíst."},500);
-        return odpoved({overeno:true,data:sheet});
+        const [{data:sheet,error:sheetError},{data:customers,error:customersError}]=await Promise.all([
+          admin.from("kalkulace_list_d").select("data,radku,sloupcu,updated_at").eq("id",1).maybeSingle(),
+          admin.from("objednavky_zakaznici").select("cislo,nazev").order("cislo").limit(1000),
+        ]);
+        if(sheetError||!sheet||customersError)return odpoved({chyba:"Data kalkulace nebo zákazníků nelze načíst."},500);
+        return odpoved({overeno:true,data:{sheet,zakaznici:customers||[]}});
       }
       if(a==="ulozit_kalkulace_list_d"){
         if(profil.role!=="vedeni")return odpoved({chyba:"Kalkulaci listu D může upravit pouze vedení."},403);
