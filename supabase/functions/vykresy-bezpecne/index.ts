@@ -89,9 +89,9 @@ Deno.serve(async (req: Request) => {
     const data = body as Record<string, unknown>;
     const a=data.akce;
     const par=data.parametry as Record<string,unknown>;
-    if(data.metoda!=="POST" || data.cesta!=="/functions/v1/vykresy-bezpecne" || !["zakaznici","kalkulace_list_d","ulozit_kalkulace_list_d","ulozit_zakaznika","materialy","ulozit_material","pridat_material","seznam","seznam_nastaveni","sazby","ulozit_sazby","ulozit_sazbu_kooperace","udaje_slozky","ulozit_udaje_slozky","nastavit_vyrobu","slozka","nahrat","nova_slozka","archiv","archivni_soubor","nastavit_revizi","nastavit_aktualni","odstranit_aktualni","odstranit_verzi","usporadat_revizni_slozky","upravit_metadata"].includes(String(a))) return odpoved({chyba:"Nepovolena operace."},403);
-    const readActions=["zakaznici","materialy","seznam","seznam_nastaveni","sazby","kalkulace_list_d"];
-    const objectActions=["ulozit_material","pridat_material","ulozit_sazby","ulozit_kalkulace_list_d"];
+    if(data.metoda!=="POST" || data.cesta!=="/functions/v1/vykresy-bezpecne" || !["zakaznici","kusy","kus_nahled","kus_ulozit","ulozit_zakaznika","materialy","ulozit_material","pridat_material","seznam","seznam_nastaveni","sazby","ulozit_sazby","ulozit_sazbu_kooperace","udaje_slozky","ulozit_udaje_slozky","nastavit_vyrobu","slozka","nahrat","nova_slozka","archiv","archivni_soubor","nastavit_revizi","nastavit_aktualni","odstranit_aktualni","odstranit_verzi","usporadat_revizni_slozky","upravit_metadata"].includes(String(a))) return odpoved({chyba:"Nepovolena operace."},403);
+    const readActions=["zakaznici","materialy","seznam","seznam_nastaveni","sazby","kusy"];
+    const objectActions=["ulozit_material","pridat_material","ulozit_sazby","kus_nahled","kus_ulozit"];
     if(readActions.includes(String(a))?par!==null:objectActions.includes(String(a))?(!par||typeof par!=="object"||Array.isArray(par)):(!par||typeof par!=="object"||Array.isArray(par)||typeof par.cislo!=="string"||!/^[0-9]{5}$/.test(par.cislo)))return odpoved({chyba:"Neplatne parametry."},400);
     if (!platnyVerejnyKlic(data.verejny_klic)) return odpoved({ chyba: "Neplatny verejny klic." }, 400);
     const verejnyKlic = {
@@ -173,23 +173,80 @@ Deno.serve(async (req: Request) => {
         if(error||!saved)return odpoved({chyba:"Nový záznam materiálu nelze uložit."},500);
         return odpoved({overeno:true,data:saved});
       }
-      if(a==="kalkulace_list_d"){
-        if(profil.role!=="vedeni")return odpoved({chyba:"Kalkulaci listu D může zobrazit pouze vedení."},403);
-        const [{data:sheet,error:sheetError},{data:customers,error:customersError}]=await Promise.all([
-          admin.from("kalkulace_list_d").select("data,radku,sloupcu,updated_at").eq("id",1).maybeSingle(),
-          admin.from("objednavky_zakaznici").select("cislo,nazev").order("cislo").limit(1000),
+      if(["kusy","kus_nahled","kus_ulozit"].includes(String(a))){
+        if(profil.role!=="vedeni")return odpoved({chyba:"Pouze vedení."},403);
+        const [rates,materials,companies,items,folders]=await Promise.all([
+          admin.from("vykresy_kalkulacni_sazby").select("sazby").eq("id",1).single(),
+          admin.from("objednavky_materialy").select("cells").limit(1000),
+          admin.from("objednavky_zakaznici").select("cislo,nazev,vzdalenost_km").limit(1000),
+          a==="kusy"?admin.from("kalkulace_kusy").select("id,verze,vstupy").order("id").limit(1000):null,
+          a==="kusy"?admin.from("vykresy_slozky").select("cislo,nazev").limit(1000):null
         ]);
-        if(sheetError||!sheet||customersError)return odpoved({chyba:"Data kalkulace nebo zákazníků nelze načíst."},500);
-        return odpoved({overeno:true,data:{data:sheet.data,radku:sheet.radku,sloupcu:sheet.sloupcu,updated_at:sheet.updated_at,zakaznici:customers||[]}});
-      }
-      if(a==="ulozit_kalkulace_list_d"){
-        if(profil.role!=="vedeni")return odpoved({chyba:"Kalkulaci listu D může upravit pouze vedení."},403);
-        const rows=par.data;
-        const width=Array.isArray(rows)&&Array.isArray(rows[0])?rows[0].length:0;
-        if(!Array.isArray(rows)||rows.length<1||rows.length>10000||width<1||width>200||rows.some(row=>!Array.isArray(row)||row.length!==width||row.some(cell=>cell!==null&&(typeof cell==="string"?cell.length>10000:typeof cell!=="number"||!Number.isFinite(cell)))))return odpoved({chyba:"Data listu D mají neplatný rozsah nebo obsah."},400);
-        const {data:saved,error}=await admin.from("kalkulace_list_d").update({data:rows,radku:rows.length,sloupcu:width,updated_at:new Date().toISOString(),updated_by:userId}).eq("id",1).select("radku,sloupcu,updated_at").maybeSingle();
-        if(error||!saved)return odpoved({chyba:"Data listu D nelze uložit."},500);
-        return odpoved({overeno:true,data:saved});
+        if([rates,materials,companies,items,folders].some(x=>x?.error)||!rates.data)return odpoved({chyba:"Nelze načíst podklady kalkulace."},500);
+        const ratesNow=rates.data.sazby;
+        const key=(x:unknown)=>String(x??"").replace(/\s/g,"").toUpperCase();
+        const num=(x:unknown)=>{const s=key(x).replace(",",".");return /^\d+(\.\d+)?$/.test(s)&&Number.isFinite(+s)?+s:null};
+        const firms=new Map((companies.data??[]).map(x=>[key(x.cislo),x] as const));
+        const bars=new Map<string,{kg:number|null,price:number|null,conflict:boolean}>();
+        for(const {cells:c} of materials.data??[]){
+          const code=key(c?.[2]);if(!/^Z?\d{6}$/.test(code))continue;
+          const kg=num(c[4]),price=num(c[5]),prev=bars.get(code);
+          bars.set(code,{kg,price,conflict:!!prev&&(prev.conflict||prev.kg!==kg||prev.price!==price)});
+        }
+        function pricePiece(v:Record<string,unknown>){
+          const errors:string[]=[];
+          function n(k:string,label:string){
+            if(!key(v[k]))return 0;
+            const x=num(v[k]);if(x===null)errors.push(label+" – neplatné číslo");return x??0;
+          }
+          const batch=n("davka","Dávka"),hours=n("hodiny","Seřízení"),seconds=n("sekundy","Čas"),machine=key(v.stroj);
+          const spin=n("spin","Odstředění"),wash=n("wash","Odmaštění");
+          const rate=num(ratesNow.stroje_kc_za_hod?.[machine]);
+          if(machine!=="KOO"&&(rate===null||!seconds))errors.push("Doplňte stroj a čas výroby");
+          const work=machine==="KOO"?0:seconds*(rate??0)/3600;
+          let coop=0,km=0;
+          for(let i=1;i<=3;i++){
+            const id=key(v["dod"+i]).split("-")[0],cost=n("cena"+i,"Kooperace "+i);
+            coop+=cost;
+            if(!id||id==="0"){if(cost)errors.push("Doplňte dodavatele "+i);continue}
+            const distance=num(firms.get(id)?.vzdalenost_km);
+            if(distance===null)errors.push("Chybí km dodavatele "+id);
+            km+=distance??0;
+            if(!key(v["cena"+i]))errors.push("Doplňte cenu kooperace "+i);
+          }
+          if((hours||km)&&(!batch||!Number.isInteger(batch)))errors.push("Doplňte počet kusů v dávce");
+          const length=n("delka","Délka"),step=length+n("pridavek","Přídavek"),end=n("konec","Konec tyče");
+          const pieces=length&&end<3000?Math.floor((3000-end)*1e6/Math.round(step*1e6)):0;
+          const code=key(v.smkh),bar=bars.get(code),net=n("vaha","Váha kusu");
+          if(code||machine!=="KOO"){
+            if(!bar||bar.conflict||!bar.kg||bar.price===null)errors.push(bar?.conflict?"Rozdílné údaje SMKH "+code:"Zkontrolujte SMKH, kg/3 m a Kč/kg");
+            if(!pieces||!Number.isFinite(pieces))errors.push("Zkontrolujte délku a konec tyče");
+          }
+          const gross=bar?.kg&&!bar.conflict&&pieces?bar.kg/pieces:null;
+          if(gross!==null&&net>gross)errors.push("Váha kusu přesahuje spotřebu materiálu");
+          const costs={stroj:work,serizeni:hours?hours*ratesNow.serizeni_kc_za_hod/(batch||NaN):0,
+            odstredeni:spin?ratesNow.odstredeni_kc_za_hod/spin:0,odmasteni:wash?ratesNow.prani_kc_za_hod/wash:0,
+            kooperace:coop,doprava:km?km*ratesNow.kooperace_kc_za_km/(batch||NaN):0,
+            material:gross!==null&&bar?.price!=null?gross*bar.price:machine==="KOO"&&!code?0:NaN};
+          const sum=Object.values(costs).reduce((a,b)=>a+b,0);
+          if(!Number.isFinite(sum)&&!errors.length)errors.push("Zkontrolujte sazby");
+          return {costs,km,pieces:pieces||null,waste:gross!==null&&net&&gross>=net?gross-net:null,errors,total:errors.length?null:Math.round(sum*100)/100};
+        }
+        if(a==="kusy")return odpoved({overeno:true,data:{rows:items!.data!.map(x=>({...x,result:pricePiece(x.vstupy)})),folders:folders!.data,companies:companies.data?.map(x=>[key(x.cislo),x.nazev]),bars:[...bars.keys()]}});
+        const v=par.vstupy as Record<string,unknown>;
+        if(!v||typeof v!=="object"||Array.isArray(v)||JSON.stringify(v).length>12000||Object.values(v).some(x=>x!==null&&typeof x!=="number"&&typeof x!=="string"))return odpoved({chyba:"Neplatné údaje."},400);
+        const result=pricePiece(v);
+        if(a==="kus_nahled")return odpoved({overeno:true,data:result});
+        if(!key(v.vykres))return odpoved({chyba:"Doplňte výkres."},400);
+        const row={vstupy:v,upravil:userId,zmeneno:new Date().toISOString()};
+        if(par.id==null){
+          const {data:folder}=await admin.from("vykresy_slozky").select("cislo").eq("cislo",key(v.vykres)).maybeSingle();
+          if(!folder)return odpoved({chyba:"Nejdřív založte výkres."},400);
+        }
+        const query=par.id==null?admin.from("kalkulace_kusy").insert(row):admin.from("kalkulace_kusy").update({...row,verze:Number(par.verze)+1}).eq("id",par.id).eq("verze",par.verze);
+        const {data:saved,error}=await query.select("id,verze,vstupy").maybeSingle();
+        if(error||!saved)return odpoved({chyba:"Uložení selhalo nebo kus mezitím změnil jiný uživatel. Obnovte stránku."},409);
+        return odpoved({overeno:true,data:{...saved,result}});
       }
       const bucket=admin.storage.from("vykresy");
       if(a==="seznam"){
