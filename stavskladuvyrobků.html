@@ -53,6 +53,23 @@ tbody tr.data-row:hover{background:#f8fbfd}
 .loading{margin:12px 0}
 @media(max-width:1050px){.summary{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:650px){.page{padding:14px 10px 30px}.header{align-items:flex-start}.brand{gap:9px}.brand img{width:36px;height:36px}.subtitle{font-size:12px}.btn{min-height:39px;padding:0 10px;font-size:12px}.summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.metric{padding:10px}.metric strong{font-size:19px}.toolbar{gap:8px;padding:10px}.filter{min-width:calc(50% - 8px)}.count{width:100%;margin-left:0;padding:0}}
+@media(max-width:760px){
+ .page{padding:14px 10px 32px}.header{gap:8px}.group{overflow:visible;margin-bottom:12px}
+ .group-head{border-radius:11px 11px 0 0;padding:10px 12px;flex-wrap:wrap}
+ .group-head h2{font-size:16px}.group-head span{font-size:12px}
+ #groups .scroll-sync{display:none!important}
+ #groups .table-wrap{overflow:visible;padding:8px}
+ #groups table{display:block;width:100%;min-width:0!important}
+ #groups thead{display:none}
+ #groups tbody{display:grid;gap:10px}
+ #groups tr.data-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--line);border-radius:10px;background:#fff;overflow:hidden;padding:7px;gap:0}
+ #groups td{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0!important;max-width:none;padding:7px 8px;border:0!important;border-bottom:1px solid #e8edf2!important;white-space:normal;overflow-wrap:anywhere}
+ #groups td::before{content:attr(data-label);font-size:10px;font-weight:800;letter-spacing:.035em;color:var(--muted)}
+ #groups td:nth-child(1),#groups td:nth-child(2),#groups td:nth-child(3){grid-column:1/-1}
+ #groups td:nth-child(1){background:#f1f6fb;border-radius:7px 7px 0 0;font-size:17px}
+ #groups td.qty{font-size:15px}
+ #groups td.qty.coop{color:var(--orange)}#groups td.qty.ready{color:var(--green)}#groups td.qty.bad{color:var(--red)}
+}
 </style>
 </head>
 <body>
@@ -202,7 +219,7 @@ function draw(){
    ];
    const body=rows.map(row=>{
      const info=calcMap.get(row.product)||infoMap.get(row.product)||{};
-     return '<tr class="data-row"><td><span class="product">'+productDrawingLink(row.product)+'</span></td><td class="customer-drawing-value">'+esc(info.cislo_vykresu_zakaznika||"—")+'</td><td class="name-value">'+esc(info.nazev||"—")+'</td><td><span class="batch">'+materialRouteLink(row.pruvodka)+'</span></td><td class="tavba-value">'+materialHeatLink(state.tavby[String(row.pruvodka).trim()]||"—",row.pruvodka)+'</td>'+columns.map(([label,get,style])=>'<td class="qty '+(get(row)>0?style:"")+'">'+esc(ks(get(row)))+'</td>').join("")+'</tr>';
+     return '<tr class="data-row"><td data-label="VÝKRES"><span class="product">'+productDrawingLink(row.product)+'</span></td><td data-label="VÝKRES ZÁKAZNÍKA" class="customer-drawing-value">'+esc(info.cislo_vykresu_zakaznika||"—")+'</td><td data-label="NÁZEV" class="name-value">'+esc(info.nazev||"—")+'</td><td data-label="PRŮVODKA"><span class="batch">'+materialRouteLink(row.pruvodka)+'</span></td><td data-label="TAVBA" class="tavba-value">'+materialHeatLink(state.tavby[String(row.pruvodka).trim()]||"—",row.pruvodka)+'</td>'+columns.map(([label,get,style])=>'<td data-label="'+esc(label)+'" class="qty '+(get(row)>0?style:"")+'">'+esc(ks(get(row)))+'</td>').join("")+'</tr>';
    }).join("");
    const unmatched=rows.reduce((sum,r)=>sum+r.coop.reduce((n,q,i)=>n+(configured.includes(i+1)?0:q),0)+(!configured.length?r.ceka+r.unknown:0),0);
    const warning=unmatched>0?'<p class="muted" style="padding:0 15px">Ve skladu je '+esc(ks(unmatched))+' v kooperaci, která není vyplněná v kalkulaci.</p>':"";
