@@ -186,16 +186,27 @@ function draw(){
  const allRows=[...rowMap.values()],out=document.getElementById("groups");
  document.getElementById("count").textContent=allRows.length+" položek";
  if(!allRows.length){out.innerHTML='<div class="empty">Ve skladu zatím nejsou žádné výrobky ani rozpracované kusy.</div>';return}
- const showUnknown=allRows.some(r=>r.unknown>0),infoMap=new Map(state.vykresy.map(x=>[String(x.cislo||"").trim(),x])),calcMap=new Map(state.kalkulacniNazvy.map(x=>[String(x.cislo||"").trim(),x]));
+ const infoMap=new Map(state.vykresy.map(x=>[String(x.cislo||"").trim(),x])),calcMap=new Map(state.kalkulacniNazvy.map(x=>[String(x.cislo||"").trim(),x]));
  const names=[...byDrawing.keys()].sort((a,b)=>a.localeCompare(b,"cs",{numeric:true}));
  out.innerHTML=names.map(name=>{
    const rows=byDrawing.get(name).sort((a,b)=>(a.firstAt??Infinity)-(b.firstAt??Infinity)||a.pruvodka.localeCompare(b.pruvodka,"cs",{numeric:true}));
    const ready=rows.reduce((n,r)=>n+r.hotovo,0);
+   const configured=(calcMap.get(name)?.kooperace||[]).filter(n=>[1,2,3].includes(n));
+   const columns=[
+     ["ODSTŘEDĚNÍ",r=>r.odstredeni,""],["ODMAŠTĚNÍ",r=>r.odmasteni,""],
+     ...(configured.length?[["ČEKÁ NA ODESLÁNÍ",r=>r.ceka,"coop"]]:[]),
+     ...configured.map(n=>["KOOPERACE "+n,r=>r.coop[n-1],"coop"]),
+     ...(configured.length&&rows.some(r=>r.unknown>0)?[["KOOPERACE NEURČENÁ",r=>r.unknown,"coop"]]:[]),
+     ["KONTROLA",r=>r.kontrola,""],["HOTOVÉ K EXPEDICI",r=>r.hotovo,"ready"],
+     ["EXPEDICE",r=>r.expedice,""],["ZASTAVENÉ",r=>r.zastavene,"bad"]
+   ];
    const body=rows.map(row=>{
-     const info=calcMap.get(row.product)||infoMap.get(row.product)||{},cells=[row.odstredeni,row.odmasteni,row.ceka,...row.coop,...(showUnknown?[row.unknown]:[]),row.kontrola,row.hotovo,row.expedice,row.zastavene];
-     return '<tr class="data-row"><td><span class="product">'+productDrawingLink(row.product)+'</span></td><td class="customer-drawing-value">'+esc(info.cislo_vykresu_zakaznika||"—")+'</td><td class="name-value">'+esc(info.nazev||"—")+'</td><td><span class="batch">'+materialRouteLink(row.pruvodka)+'</span></td><td class="tavba-value">'+materialHeatLink(state.tavby[String(row.pruvodka).trim()]||"—",row.pruvodka)+'</td>'+cells.map((v,i)=>'<td class="qty '+(i===cells.length-1&&v>0?"bad":i>=3&&i<6?"coop":"")+'">'+esc(ks(v))+'</td>').join("")+'</tr>';
+     const info=calcMap.get(row.product)||infoMap.get(row.product)||{};
+     return '<tr class="data-row"><td><span class="product">'+productDrawingLink(row.product)+'</span></td><td class="customer-drawing-value">'+esc(info.cislo_vykresu_zakaznika||"—")+'</td><td class="name-value">'+esc(info.nazev||"—")+'</td><td><span class="batch">'+materialRouteLink(row.pruvodka)+'</span></td><td class="tavba-value">'+materialHeatLink(state.tavby[String(row.pruvodka).trim()]||"—",row.pruvodka)+'</td>'+columns.map(([label,get,style])=>'<td class="qty '+(get(row)>0?style:"")+'">'+esc(ks(get(row)))+'</td>').join("")+'</tr>';
    }).join("");
-   return '<section class="group"><div class="group-head"><h2>'+esc(name)+'</h2><span>Hotové k expedici: '+esc(ks(ready))+'</span></div><div class="table-wrap"><table><thead><tr><th>VÝKRES</th><th>VÝKRES ZÁKAZNÍKA</th><th>NÁZEV</th><th>PRŮVODKA</th><th>TAVBA</th><th>ODSTŘEDĚNÍ</th><th>ODMAŠTĚNÍ</th><th>ČEKÁ NA ODESLÁNÍ</th><th>KOOPERACE 1</th><th>KOOPERACE 2</th><th>KOOPERACE 3</th>'+(showUnknown?'<th>KOOPERACE NEURČENÁ</th>':'')+'<th>KONTROLA</th><th>HOTOVÉ K EXPEDICI</th><th>EXPEDICE</th><th>ZASTAVENÉ</th></tr></thead><tbody>'+body+'</tbody></table></div></section>';
+   const unmatched=rows.reduce((sum,r)=>sum+r.coop.reduce((n,q,i)=>n+(configured.includes(i+1)?0:q),0)+(!configured.length?r.ceka+r.unknown:0),0);
+   const warning=unmatched>0?'<p class="muted" style="padding:0 15px">Ve skladu je '+esc(ks(unmatched))+' v kooperaci, která není vyplněná v kalkulaci.</p>':"";
+   return '<section class="group"><div class="group-head"><h2>'+esc(name)+'</h2><span>Hotové k expedici: '+esc(ks(ready))+'</span></div>'+warning+'<div class="table-wrap"><table style="min-width:'+(700+columns.length*105)+'px"><thead><tr><th>VÝKRES</th><th>VÝKRES ZÁKAZNÍKA</th><th>NÁZEV</th><th>PRŮVODKA</th><th>TAVBA</th>'+columns.map(([label])=>'<th>'+esc(label)+'</th>').join("")+'</tr></thead><tbody>'+body+'</tbody></table></div></section>';
  }).join("");
  setupScrollSync();
 }
