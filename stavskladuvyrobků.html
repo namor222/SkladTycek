@@ -210,7 +210,8 @@ function draw(){
    const ready=rows.reduce((n,r)=>n+r.hotovo,0);
    const configured=(calcMap.get(name)?.kooperace||[]).filter(n=>[1,2,3].includes(n));
    const columns=[
-     ["ODSTŘEDĚNÍ",r=>r.odstredeni,""],["ODMAŠTĚNÍ",r=>r.odmasteni,""],
+     ...(calcMap.get(name)?.odstredeni?[["ODSTŘEDĚNÍ",r=>r.odstredeni,""]]:[]),
+     ...(calcMap.get(name)?.odmasteni?[["ODMAŠTĚNÍ",r=>r.odmasteni,""]]:[]),
      ...(configured.length?[["ČEKÁ NA ODESLÁNÍ",r=>r.ceka,"coop"]]:[]),
      ...configured.map(n=>["KOOPERACE "+n,r=>r.coop[n-1],"coop"]),
      ...(configured.length&&rows.some(r=>r.unknown>0)?[["KOOPERACE NEURČENÁ",r=>r.unknown,"coop"]]:[]),
@@ -222,7 +223,9 @@ function draw(){
      return '<tr class="data-row"><td data-label="VÝKRES"><span class="product">'+productDrawingLink(row.product)+'</span></td><td data-label="VÝKRES ZÁKAZNÍKA" class="customer-drawing-value">'+esc(info.cislo_vykresu_zakaznika||"—")+'</td><td data-label="NÁZEV" class="name-value">'+esc(info.nazev||"—")+'</td><td data-label="PRŮVODKA"><span class="batch">'+materialRouteLink(row.pruvodka)+'</span></td><td data-label="TAVBA" class="tavba-value">'+materialHeatLink(state.tavby[String(row.pruvodka).trim()]||"—",row.pruvodka)+'</td>'+columns.map(([label,get,style])=>'<td data-label="'+esc(label)+'" class="qty '+(get(row)>0?style:"")+'">'+esc(ks(get(row)))+'</td>').join("")+'</tr>';
    }).join("");
    const unmatched=rows.reduce((sum,r)=>sum+r.coop.reduce((n,q,i)=>n+(configured.includes(i+1)?0:q),0)+(!configured.length?r.ceka+r.unknown:0),0);
-   const warning=unmatched>0?'<p class="muted" style="padding:0 15px">Ve skladu je '+esc(ks(unmatched))+' v kooperaci, která není vyplněná v kalkulaci.</p>':"";
+   const hiddenOps=rows.reduce((n,r)=>n+(!calcMap.get(name)?.odstredeni?r.odstredeni:0)+(!calcMap.get(name)?.odmasteni?r.odmasteni:0),0);
+   const warning=(unmatched>0?'<p class="muted" style="padding:0 15px">Ve skladu je '+esc(ks(unmatched))+' v kooperaci, která není vyplněná v kalkulaci.</p>':"")+
+     (hiddenOps>0?'<p class="muted" style="padding:0 15px">Ve frontě je '+esc(ks(hiddenOps))+' u odstředění nebo odmaštění, které není vyplněné v kalkulaci.</p>':"");
    return '<section class="group"><div class="group-head"><h2>'+esc(name)+'</h2><span>Hotové k expedici: '+esc(ks(ready))+'</span></div>'+warning+'<div class="table-wrap"><table style="min-width:'+(700+columns.length*105)+'px"><thead><tr><th>VÝKRES</th><th>VÝKRES ZÁKAZNÍKA</th><th>NÁZEV</th><th>PRŮVODKA</th><th>TAVBA</th>'+columns.map(([label])=>'<th>'+esc(label)+'</th>').join("")+'</tr></thead><tbody>'+body+'</tbody></table></div></section>';
  }).join("");
  setupScrollSync();
