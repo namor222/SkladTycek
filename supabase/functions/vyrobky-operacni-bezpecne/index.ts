@@ -30,6 +30,21 @@ function platnyKlic(v:unknown):v is {kty:string;crv:string;x:string;y:string}{
 function decode(s:string):Uint8Array|null{if(!/^[A-Za-z0-9_-]+$/.test(s))return null;try{const b=atob(s.replace(/-/g,"+").replace(/_/g,"/").padEnd(Math.ceil(s.length/4)*4,"="));return Uint8Array.from(b,c=>c.charCodeAt(0))}catch{return null}}
 function validParams(action:string,value:unknown){
   if(action==="cteni")return value===null;
+  if(action==="cteni-historie-materialu-pruvodky"){
+    if(!value||typeof value!=="object"||Array.isArray(value))return false;
+    const p=value as Record<string,unknown>;
+    return presnaPole(p,["pruvodka"])&&typeof p.pruvodka==="string"&&p.pruvodka.trim().length>0&&p.pruvodka.length<=120;
+  }
+  if(action==="cteni-taveb-pruvodek"){
+    if(!value||typeof value!=="object"||Array.isArray(value))return false;
+    const p=value as Record<string,unknown>;
+    return presnaPole(p,["pruvodky"])&&Array.isArray(p.pruvodky)&&p.pruvodky.length>0&&p.pruvodky.length<=100&&p.pruvodky.every(route=>typeof route==="string"&&route.trim().length>0&&route.length<=120);
+  }
+  if(action==="otevrit-atesty-tavby"){
+    if(!value||typeof value!=="object"||Array.isArray(value))return false;
+    const p=value as Record<string,unknown>;
+    return presnaPole(p,["pruvodka","tavba"])&&typeof p.pruvodka==="string"&&p.pruvodka.trim().length>0&&p.pruvodka.length<=120&&typeof p.tavba==="string"&&p.tavba.trim().length>0&&p.tavba.length<=120;
+  }
   if(action==="vytvorit-balik-kooperace"||action==="potvrdit-prijem-baliku"){
     if(!value||typeof value!=="object"||Array.isArray(value))return false;
     const p=value as Record<string,unknown>,idField=action==="vytvorit-balik-kooperace"?"fronta_id":"balik_id";
@@ -70,7 +85,7 @@ function validParams(action:string,value:unknown){
     const p=value as Record<string,unknown>;
     return presnaPole(p,["zastavene_id","opravit","zlikvidovat","poznamka"])&&Number.isSafeInteger(p.zastavene_id)&&Number(p.zastavene_id)>0&&Number.isSafeInteger(p.opravit)&&Number(p.opravit)>=0&&Number.isSafeInteger(p.zlikvidovat)&&Number(p.zlikvidovat)>=0&&Number(p.opravit)+Number(p.zlikvidovat)>0&&Number(p.opravit)+Number(p.zlikvidovat)<=100000000&&(p.poznamka===null||(typeof p.poznamka==="string"&&p.poznamka.length<=1000));
   }
-  if(action==="zahajit-odmasteni"){
+  if(action==="zahajit-odmasteni"||action==="zahajit-odstredeni"){
     if(!value||typeof value!=="object"||Array.isArray(value))return false;
     const p=value as Record<string,unknown>;
     return presnaPole(p,["cislo_vykresu","pruvodka","pocet"])&&typeof p.cislo_vykresu==="string"&&/^[A-Za-z0-9][A-Za-z0-9 ./_-]{0,59}$/.test(p.cislo_vykresu.trim())&&typeof p.pruvodka==="string"&&/^[A-Za-z0-9][A-Za-z0-9 ./_-]{0,119}$/.test(p.pruvodka.trim())&&Number.isSafeInteger(p.pocet)&&Number(p.pocet)>0&&Number(p.pocet)<=100000000;
@@ -109,7 +124,7 @@ Deno.serve(async(req:Request)=>{
     let parsed:unknown;try{parsed=JSON.parse(raw)}catch{return odpoved({chyba:"Neplatný JSON."},400)}
     if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))return odpoved({chyba:"Neplatný požadavek."},400);
     const body=parsed as Record<string,unknown>,allowed=["akce","metoda","cesta","parametry","verejny_klic","vyzva_id","podpis"];
-    if(Object.keys(body).length!==allowed.length||Object.keys(body).some(k=>!allowed.includes(k))||typeof body.akce!=="string"||body.metoda!=="POST"||body.cesta!=="/functions/v1/vyrobky-operacni-bezpecne"||!["cteni","zpracovat","zahajit-odmasteni","zapsat-prijem","vyridit-zastavene","upravit-vahu-kooperace","smazat-nedoruceny-zaznam","potvrdit-prijem","vytvorit-balik-kooperace","potvrdit-prijem-baliku","uzavrit-zbytek-kooperace","otevrit-aktualni-vykres"].includes(body.akce)||!validParams(body.akce,body.parametry))return odpoved({chyba:"Operace není povolena."},400);
+    if(Object.keys(body).length!==allowed.length||Object.keys(body).some(k=>!allowed.includes(k))||typeof body.akce!=="string"||body.metoda!=="POST"||body.cesta!=="/functions/v1/vyrobky-operacni-bezpecne"||!["cteni","zpracovat","zahajit-odstredeni","zahajit-odmasteni","zapsat-prijem","vyridit-zastavene","upravit-vahu-kooperace","smazat-nedoruceny-zaznam","potvrdit-prijem","vytvorit-balik-kooperace","potvrdit-prijem-baliku","uzavrit-zbytek-kooperace","otevrit-aktualni-vykres","cteni-historie-materialu-pruvodky","cteni-taveb-pruvodek","otevrit-atesty-tavby"].includes(body.akce)||!validParams(body.akce,body.parametry))return odpoved({chyba:"Operace není povolena."},400);
     if(!platnyKlic(body.verejny_klic)||typeof body.vyzva_id!=="string"||! /^[0-9a-f-]{36}$/i.test(body.vyzva_id)||typeof body.podpis!=="string"||body.podpis.length!==86)return odpoved({chyba:"Chybí platné ověření prohlížeče."},400);
     const pub={kty:"EC",crv:"P-256",x:body.verejny_klic.x,y:body.verejny_klic.y};
     const {data:browser,error:browserError}=await admin.from("schvalene_prohlizece").select("id,stav").eq("user_id",userId).eq("verejny_klic",JSON.stringify(pub)).maybeSingle();
@@ -138,6 +153,61 @@ Deno.serve(async(req:Request)=>{
       ]);
       return odpoved({overeno:true,data:{fronta:fronta.filter(x=>Number(x.cekajici_ks)>0),trasy,behy,odmastene,historie,zastavene,vyrizeni,vahy,baliky:baliky.filter(x=>!x.uzavreno_at&&Number(x.pocet_prijato)<Number(x.pocet_odeslano))}});
     }
+    if(body.akce==="cteni-historie-materialu-pruvodky"){
+      const p=body.parametry as Record<string,unknown>;
+      const {data:history,error}=await admin.from("web_historie_podrobnejsi")
+        .select("datum_operace,operace,material_id,smkh,tavba,pocet_operace,osobni_cislo,pruvodka,historie_id")
+        .eq("pruvodka",String(p.pruvodka).trim())
+        .order("datum_operace",{ascending:false,nullsFirst:false})
+        .limit(300);
+      if(error)return odpoved({chyba:"Historii materiálu pro tuto průvodku se nepodařilo načíst."},500);
+      return odpoved({overeno:true,data:{historie:history||[]}});
+    }
+    if(body.akce==="cteni-taveb-pruvodek"){
+      const p=body.parametry as Record<string,unknown>,routes=(p.pruvodky as string[]).map(route=>route.trim());
+      const {data:history,error}=await admin.from("web_historie_podrobnejsi")
+        .select("pruvodka,tavba,operace,datum_operace")
+        .in("pruvodka",routes)
+        .not("tavba","is",null)
+        .order("datum_operace",{ascending:false,nullsFirst:false})
+        .limit(10000);
+      if(error)return odpoved({chyba:"Tavby podle průvodek se nepodařilo načíst."},500);
+      return odpoved({overeno:true,data:{historie:history||[]}});
+    }
+    if(body.akce==="otevrit-atesty-tavby"){
+      if(profile?.role!=="vedeni")return odpoved({chyba:"Přístup k atestům tavby je pouze pro vedení."},403);
+      const p=body.parametry as Record<string,unknown>,route=String(p.pruvodka).trim(),heat=String(p.tavba).trim();
+      const {data:history,error:historyError}=await admin.from("web_historie_podrobnejsi")
+        .select("material_id,operace")
+        .eq("pruvodka",route)
+        .eq("tavba",heat)
+        .order("datum_operace",{ascending:false,nullsFirst:false})
+        .limit(500);
+      if(historyError)return odpoved({chyba:"Materiál podle průvodky a tavby se nepodařilo dohledat."},500);
+      const normalize=(value:string)=>value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("cs");
+      const withdrawals=(history||[]).filter(row=>normalize(String(row.operace||"")).includes("odebr"));
+      const source=withdrawals.length?withdrawals:(history||[]);
+      const materialIds=[...new Set(source.map(row=>Number(row.material_id)).filter(id=>Number.isSafeInteger(id)&&id>0))];
+      if(!materialIds.length)return odpoved({overeno:true,data:{soubory:[]}});
+      const {data:documents,error:documentsError}=await admin.from("dokumenty_materialu")
+        .select("id,material_id,typ,cesta,vytvoreno")
+        .in("material_id",materialIds)
+        .eq("typ","atest")
+        .order("vytvoreno",{ascending:false})
+        .limit(100);
+      if(documentsError)return odpoved({chyba:"A-testy k tavbě se nepodařilo načíst."},500);
+      const files:Record<string,unknown>[]=[];
+      for(const doc of documents||[]){
+        if(!materialIds.includes(Number(doc.material_id))||typeof doc.cesta!=="string"||!/^dokumenty\/[0-9]+\/atest\/[a-f0-9-]{36}\.(jpg|jpeg|png|webp|pdf)$/i.test(doc.cesta)||doc.cesta.split("/")[1]!==String(doc.material_id))continue;
+        const {data:signed,error:signedError}=await admin.storage.from("atesty").createSignedUrl(doc.cesta,300);
+        if(signedError||!signed?.signedUrl)continue;
+        const {data:download,error:downloadError}=await admin.storage.from("atesty").createSignedUrl(doc.cesta,300,{download:true});
+        const extension=doc.cesta.split(".").pop()?.toLowerCase();
+        const mime=extension==="pdf"?"application/pdf":extension==="png"?"image/png":extension==="webp"?"image/webp":"image/jpeg";
+        files.push({material_id:doc.material_id,cesta:doc.cesta,vytvoreno:doc.vytvoreno,url:signed.signedUrl,download_url:downloadError?null:download?.signedUrl||null,mime});
+      }
+      return odpoved({overeno:true,data:{soubory:files}});
+    }
     if(body.akce==="otevrit-aktualni-vykres"){
       const p=body.parametry as Record<string,unknown>;
       const {data:v,error:ve}=await admin.from("technicka_dokumentace_verze").select("nazev,mime,storage_path,verze,revize").eq("typ","vykresy").is("stroj",null).eq("cislo",p.cislo_vykresu).eq("stav","aktualni").maybeSingle();
@@ -152,6 +222,12 @@ Deno.serve(async(req:Request)=>{
       const p=body.parametry as Record<string,unknown>;
       const {data:result,error}=await admin.rpc("sklad_vyrobku_nedoruceny_zaznam_smazat",{p_user_id:userId,p_historie_id:p.historie_id});
       if(error)return odpoved({chyba:error.message||"Odstranění nedoručeného záznamu se nezdařilo."},400);
+      return odpoved({overeno:true,data:result});
+    }
+    if(body.akce==="zahajit-odstredeni"){
+      const p=body.parametry as Record<string,unknown>;
+      const {data:result,error}=await admin.rpc("sklad_vyrobku_operacni_odstredeni_zahajit",{p_user_id:userId,p_cislo_vykresu:p.cislo_vykresu,p_pruvodka:p.pruvodka,p_pocet:p.pocet});
+      if(error)return odpoved({chyba:error.message||"Zápis počátečního odstředění selhal."},400);
       return odpoved({overeno:true,data:result});
     }
     if(body.akce==="zahajit-odmasteni"){
