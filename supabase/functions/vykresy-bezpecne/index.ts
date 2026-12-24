@@ -416,15 +416,7 @@ Deno.serve(async (req: Request) => {
         if(error)return odpoved({chyba:error.message||"Nastavení výroby nelze uložit."},400);
         return odpoved({overeno:true,data:saved});
       }
-      if(a==="upravit_metadata"){
-        if(profil.role!=="vedeni")return odpoved({chyba:"Udaje vykresu muze spravovat pouze vedeni."},403);
-        if(typeof par.nazev!=="string"||typeof par.cislo_vykresu_zakaznika!=="string"||typeof par.material!=="string")return odpoved({chyba:"Vyplnte platne udaje slozky."},400);
-        const nazev=par.nazev.trim(),cisloVykresuZakaznika=par.cislo_vykresu_zakaznika.trim(),material=par.material.trim();
-        if(nazev.length>160||cisloVykresuZakaznika.length>100||material.length>160||/[\u0000-\u001f\u007f]/.test(nazev+cisloVykresuZakaznika+material))return odpoved({chyba:"Udaje jsou prilis dlouhe nebo obsahuji nepovolene znaky."},400);
-        const {data:saved,error}=await admin.from("vykresy_slozky").update({nazev,cislo_vykresu_zakaznika:cisloVykresuZakaznika,material}).eq("cislo",cislo).select("cislo,nazev,cislo_vykresu_zakaznika,material").single();
-        if(error||!saved)return odpoved({chyba:"Udaje slozky nelze ulozit."},500);
-        return odpoved({overeno:true,data:saved});
-      }
+      if(a==="upravit_metadata")return odpoved({chyba:"Popisné údaje složek byly odstraněny."},410);
       if(a==="nova_slozka"){
         const {error}=await admin.from("vykresy_slozky").insert({cislo});
         if(error)return odpoved({chyba:error.code==="23505"?"Slozka jiz existuje.":"Slozku nelze vytvorit."},409);
