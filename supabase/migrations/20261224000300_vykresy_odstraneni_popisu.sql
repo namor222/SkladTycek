@@ -1,0 +1,2 @@
+update public.vykresy_slozky set nazev='',cislo_vykresu_zakaznika='',material='' where nazev<>'' or cislo_vykresu_zakaznika<>'' or material<>'';
+alter table public.vykresy_slozky add constraint vykresy_slozky_bez_popisu check(nazev='' and cislo_vykresu_zakaznika='' and material='');
