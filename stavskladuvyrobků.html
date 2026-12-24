@@ -7,7 +7,7 @@
 <style>
 :root{--bg:#f3f6f9;--line:#d8e1e9;--text:#10233e;--muted:#687b90;--blue:#147fe5;--green:#13834b;--green-bg:#edf8f1;--orange:#b96800;--orange-bg:#fff6e8;--red:#b72f36;--red-bg:#fff0f0;--shadow:0 10px 24px rgba(18,43,69,.055)}
 *{box-sizing:border-box}body{display:none;margin:0;background:var(--bg);color:var(--text);font:14px/1.5 Arial,Helvetica,sans-serif}
-.page{max-width:1540px;margin:auto;padding:24px 26px 48px}
+.page{width:100%;max-width:none;margin:0;padding:24px 20px 48px}
 .header{display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line);margin-bottom:20px;padding-bottom:15px}
 .brand{display:flex;align-items:center;gap:13px}.brand img{width:44px;height:44px;object-fit:contain}
 h1{font-size:clamp(25px,3vw,34px);line-height:1.15;margin:0;font-weight:800;letter-spacing:-.025em}
@@ -30,8 +30,15 @@ h1{font-size:clamp(25px,3vw,34px);line-height:1.15;margin:0;font-weight:800;lett
 .group-head{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#eaf1f7;border-bottom:1px solid var(--line);padding:11px 15px}
 .group-head h2{margin:0;font-size:17px}
 .group-head span{color:var(--green);font-weight:850;white-space:nowrap}
-.table-wrap{overflow-x:auto}
-table{width:100%;border-collapse:collapse;min-width:1480px}
+.table-wrap{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-gutter:auto}
+.scroll-sync{overflow-x:auto;overflow-y:hidden;height:19px;margin:4px 10px 0;scrollbar-width:auto}
+.scroll-sync[hidden]{display:none}.scroll-sync>div{height:1px}
+.name-value{min-width:210px;max-width:420px;white-space:normal;overflow-wrap:anywhere}
+.customer-drawing-value{min-width:145px;white-space:normal;overflow-wrap:anywhere}
+thead th:nth-child(2){min-width:145px}thead th:nth-child(3){min-width:210px}
+tbody td{border-right:1px solid #e8edf2}tbody td:last-child{border-right:0}
+thead th{border-right:1px solid #d8e1e9}thead th:last-child{border-right:0}
+table{width:100%;border-collapse:collapse;min-width:1680px;table-layout:auto}
 thead th{text-align:left;background:#f4f7fa;color:#52667c;font-size:10px;font-weight:850;padding:10px 9px;border-bottom:1px solid var(--line);white-space:nowrap}
 tbody td{padding:10px 9px;border-bottom:1px solid #e8edf2;vertical-align:top}
 tbody tr:last-child td{border-bottom:0}
@@ -88,7 +95,7 @@ async function secureRead(){
   const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},pair.privateKey,new TextEncoder().encode(challenge.vyzva+":sklad-bezpecny:v2:"+fingerprint));
   const {data,error}=await supabaseClient.functions.invoke("vyrobky-bezpecne",{body:{...command,verejny_klic:key,vyzva_id:challenge.vyzva_id,podpis:b64url(signature)}});
   if(error){let message=data?.chyba;if(!message&&error.context){try{message=(await error.context.json())?.chyba}catch{}}throw new Error(message||"Zabezpečené načtení Supabase selhalo.")}
-  if(data?.overeno!==true||!Array.isArray(data.data?.sarze)||!Array.isArray(data.data?.kooperace)||!Array.isArray(data.data?.pohyby)||!Array.isArray(data.data?.zastavene)||!Array.isArray(data.data?.operacniFronta)||!Array.isArray(data.data?.kooperacniBaliky)||!Array.isArray(data.data?.kooperacniBehy)||!Array.isArray(data.data?.vykresy))throw new Error("Supabase nevrátil platný stav skladu výrobků.");
+  if(data?.overeno!==true||!Array.isArray(data.data?.sarze)||!Array.isArray(data.data?.kooperace)||!Array.isArray(data.data?.pohyby)||!Array.isArray(data.data?.zastavene)||!Array.isArray(data.data?.operacniFronta)||!Array.isArray(data.data?.kooperacniBaliky)||!Array.isArray(data.data?.kooperacniBehy)||!Array.isArray(data.data?.kalkulacniNazvy)||!Array.isArray(data.data?.vykresy))throw new Error("Supabase nevrátil platný stav skladu výrobků.");
   return data.data;
 }
 async function checkManagement(){
@@ -112,7 +119,7 @@ async function checkManagement(){
 }
 supabaseClient.auth.onAuthStateChange(event=>{if(event==="SIGNED_OUT")window.location.replace("login.html")});
 
-const state={sarze:[],kooperace:[],pohyby:[],zastavene:[],operacniFronta:[],kooperacniBaliky:[],kooperacniBehy:[],vykresy:[],tavby:{}};
+const state={sarze:[],kooperace:[],pohyby:[],zastavene:[],operacniFronta:[],kooperacniBaliky:[],kooperacniBehy:[],kalkulacniNazvy:[],vykresy:[],tavby:{}};
 const nf=new Intl.NumberFormat("cs-CZ");
 function esc(v){return String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#039;")}
 function ks(v){return nf.format(Number(v)||0)+" ks"}
@@ -137,6 +144,7 @@ function cooperationNumber(behId,order,label){
  return named?Number(named[1]):step?steps.indexOf(step)+1:0;
 }
 function draw(){
+ for(const observer of scrollObservers)observer.disconnect();scrollObservers=[];
  const number=v=>Number(v)||0,rowMap=new Map();
  const ensure=(drawing,route)=>{
    const product=String(drawing||"NEUVEDENO").trim()||"NEUVEDENO",pruvodka=String(route||"").trim(),key=JSON.stringify([product,pruvodka]);
@@ -178,21 +186,35 @@ function draw(){
  const allRows=[...rowMap.values()],out=document.getElementById("groups");
  document.getElementById("count").textContent=allRows.length+" položek";
  if(!allRows.length){out.innerHTML='<div class="empty">Ve skladu zatím nejsou žádné výrobky ani rozpracované kusy.</div>';return}
- const showUnknown=allRows.some(r=>r.unknown>0),infoMap=new Map(state.vykresy.map(x=>[String(x.cislo||"").trim(),x]));
+ const showUnknown=allRows.some(r=>r.unknown>0),infoMap=new Map(state.vykresy.map(x=>[String(x.cislo||"").trim(),x])),calcMap=new Map(state.kalkulacniNazvy.map(x=>[String(x.cislo||"").trim(),x]));
  const names=[...byDrawing.keys()].sort((a,b)=>a.localeCompare(b,"cs",{numeric:true}));
  out.innerHTML=names.map(name=>{
    const rows=byDrawing.get(name).sort((a,b)=>(a.firstAt??Infinity)-(b.firstAt??Infinity)||a.pruvodka.localeCompare(b.pruvodka,"cs",{numeric:true}));
    const ready=rows.reduce((n,r)=>n+r.hotovo,0);
    const body=rows.map(row=>{
-     const info=infoMap.get(row.product)||{},cells=[row.odstredeni,row.odmasteni,row.ceka,...row.coop,...(showUnknown?[row.unknown]:[]),row.kontrola,row.hotovo,row.expedice,row.zastavene];
+     const info=calcMap.get(row.product)||infoMap.get(row.product)||{},cells=[row.odstredeni,row.odmasteni,row.ceka,...row.coop,...(showUnknown?[row.unknown]:[]),row.kontrola,row.hotovo,row.expedice,row.zastavene];
      return '<tr class="data-row"><td><span class="product">'+productDrawingLink(row.product)+'</span></td><td class="customer-drawing-value">'+esc(info.cislo_vykresu_zakaznika||"—")+'</td><td class="name-value">'+esc(info.nazev||"—")+'</td><td><span class="batch">'+materialRouteLink(row.pruvodka)+'</span></td><td class="tavba-value">'+materialHeatLink(state.tavby[String(row.pruvodka).trim()]||"—",row.pruvodka)+'</td>'+cells.map((v,i)=>'<td class="qty '+(i===cells.length-1&&v>0?"bad":i>=3&&i<6?"coop":"")+'">'+esc(ks(v))+'</td>').join("")+'</tr>';
    }).join("");
    return '<section class="group"><div class="group-head"><h2>'+esc(name)+'</h2><span>Hotové k expedici: '+esc(ks(ready))+'</span></div><div class="table-wrap"><table><thead><tr><th>VÝKRES</th><th>VÝKRES ZÁKAZNÍKA</th><th>NÁZEV</th><th>PRŮVODKA</th><th>TAVBA</th><th>ODSTŘEDĚNÍ</th><th>ODMAŠTĚNÍ</th><th>ČEKÁ NA ODESLÁNÍ</th><th>KOOPERACE 1</th><th>KOOPERACE 2</th><th>KOOPERACE 3</th>'+(showUnknown?'<th>KOOPERACE NEURČENÁ</th>':'')+'<th>KONTROLA</th><th>HOTOVÉ K EXPEDICI</th><th>EXPEDICE</th><th>ZASTAVENÉ</th></tr></thead><tbody>'+body+'</tbody></table></div></section>';
  }).join("");
+ setupScrollSync();
+}
+let scrollObservers=[];
+function setupScrollSync(){
+ for(const observer of scrollObservers)observer.disconnect();scrollObservers=[];
+ document.querySelectorAll("#groups .table-wrap").forEach(wrap=>{
+   const bar=document.createElement("div"),track=document.createElement("div");
+   bar.className="scroll-sync";bar.tabIndex=0;bar.setAttribute("aria-label","Vodorovný posuv tabulky");bar.append(track);wrap.before(bar);
+   const size=()=>{const overflow=wrap.scrollWidth>wrap.clientWidth+1;bar.hidden=!overflow;track.style.width=wrap.scrollWidth+"px";if(overflow)bar.scrollLeft=wrap.scrollLeft};
+   bar.addEventListener("scroll",()=>{if(Math.abs(wrap.scrollLeft-bar.scrollLeft)>1)wrap.scrollLeft=bar.scrollLeft},{passive:true});
+   wrap.addEventListener("scroll",()=>{if(Math.abs(bar.scrollLeft-wrap.scrollLeft)>1)bar.scrollLeft=wrap.scrollLeft},{passive:true});
+   if(window.ResizeObserver){const observer=new ResizeObserver(size);observer.observe(wrap);const table=wrap.querySelector("table");if(table)observer.observe(table);scrollObservers.push(observer)}
+   size();
+ });
 }
 async function loadStatus(){
  const result=await secureRead();
- state.sarze=result.sarze;state.kooperace=result.kooperace;state.pohyby=result.pohyby;state.zastavene=result.zastavene;state.operacniFronta=result.operacniFronta;state.kooperacniBaliky=result.kooperacniBaliky;state.kooperacniBehy=result.kooperacniBehy;state.vykresy=result.vykresy;
+ state.sarze=result.sarze;state.kooperace=result.kooperace;state.pohyby=result.pohyby;state.zastavene=result.zastavene;state.operacniFronta=result.operacniFronta;state.kooperacniBaliky=result.kooperacniBaliky;state.kooperacniBehy=result.kooperacniBehy;state.kalkulacniNazvy=result.kalkulacniNazvy;state.vykresy=result.vykresy;
  const routes=[...new Set([...state.sarze.map(x=>x.zakazka),...state.operacniFronta.map(x=>x.pruvodka),...state.kooperacniBaliky.map(x=>x.pruvodka),...state.zastavene.map(x=>x.pruvodka)].map(x=>String(x??"").trim()).filter(Boolean))];
  try{state.tavby=await window.loadMaterialHeats(routes)}catch(error){state.tavby={};const message=document.getElementById("accessMessage");message.textContent="Tavby z historie materiálu se nepodařilo načíst: "+(error?.message||String(error));message.classList.remove("hidden")}
  document.getElementById("loading").classList.add("hidden");draw();
