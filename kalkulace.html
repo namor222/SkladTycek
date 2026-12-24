@@ -68,7 +68,7 @@ async function secureCall(action,parameters=null){const{pair,key}=await browserK
 const el=id=>document.getElementById(id),info=el("info"),save=el("saveSheet"),lock=el("editLock"),add=el("addDrawing"),table=el("sheetTable");
 let rows=[],firms=new Map(),active=null,open=false,dirty=false,busy=false,timer,seq=0;
 const groups=[
- ["Základ","base",{prodej:"Kč/kus",total:"Kalkulace",vykres:"Výkres",nazev:"Název",zakaznik:"Kód zákazníka",firma:"Zákazník",davka:"Ks/dávka",stroj:"Stroj",hodiny:"Seřízení (h)",sekundy:"Čas výroby (s)",spin:"Odstředění (ks/h)",wash:"Odmaštění (ks/h)"}],
+ ["Základ","base",{prodej:"Kč/kus",total:"Kalkulace",vykres:"Výkres",vykres_zakaznika:"Výkres zákazníka",nazev:"Název",zakaznik:"Kód zákazníka",firma:"Zákazník",davka:"Ks/dávka",stroj:"Stroj",hodiny:"Seřízení (h)",sekundy:"Čas výroby (s)",spin:"Odstředění (ks/h)",wash:"Odmaštění (ks/h)"}],
  ...[1,2,3].map(i=>["Kooperace "+i,"cooperation",{["dod"+i]:"Kód dodavatele",["firma"+i]:"Dodavatel",["cena"+i]:"Kč/kus",["popis"+i]:i===1?"PU":"Popis"}]),
  ["Materiál","material",{smkh:"SMKH",delka:"Celková délka (mm)",pridavek:"Přídavek (mm)",konec:"Konec tyče (mm)",vaha:"Váha kusu (kg)",pieces:"Kusů z tyče",waste:"Váha odpadu (kg)"}],
  ["Balení","packaging",{kltv:"Kusů v KLT výroba",vkv:"Váha KLT výroba (kg)",klte:"Kusů v KLT expedice",vke:"Váha KLT expedice (kg)"}]];
