@@ -151,7 +151,7 @@ Deno.serve(async(req:Request)=>{
         rows(admin,"sklad_vyrobku_zastavene_historie","vytvoreno_at"),
         rows(admin,"sklad_vyrobku_kooperacni_balicky","vytvoreno_at"),
       ]);
-      const prvniKroky=trasy.filter(x=>Number(x.poradi)===1);
+      const prvniKroky=trasy.filter(x=>Number(x.poradi)===1).sort((a,b)=>String(a.cislo_vykresu).localeCompare(String(b.cislo_vykresu),"cs",{numeric:true}));
       const zahajitelne={
         odstredeni:prvniKroky.filter(x=>x.operace==="odstredeni").map(x=>x.cislo_vykresu),
         odmasteni:prvniKroky.filter(x=>x.operace==="odmasteni").map(x=>x.cislo_vykresu)
