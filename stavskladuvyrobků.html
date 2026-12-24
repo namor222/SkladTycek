@@ -31,7 +31,7 @@ h1{font-size:clamp(25px,3vw,34px);line-height:1.15;margin:0;font-weight:800;lett
 .group-head h2{margin:0;font-size:17px}
 .group-head span{color:var(--green);font-weight:850;white-space:nowrap}
 .table-wrap{overflow-x:auto}
-table{width:100%;border-collapse:collapse;min-width:1040px}
+table{width:100%;border-collapse:collapse;min-width:1480px}
 thead th{text-align:left;background:#f4f7fa;color:#52667c;font-size:10px;font-weight:850;padding:10px 9px;border-bottom:1px solid var(--line);white-space:nowrap}
 tbody td{padding:10px 9px;border-bottom:1px solid #e8edf2;vertical-align:top}
 tbody tr:last-child td{border-bottom:0}
@@ -88,7 +88,7 @@ async function secureRead(){
   const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},pair.privateKey,new TextEncoder().encode(challenge.vyzva+":sklad-bezpecny:v2:"+fingerprint));
   const {data,error}=await supabaseClient.functions.invoke("vyrobky-bezpecne",{body:{...command,verejny_klic:key,vyzva_id:challenge.vyzva_id,podpis:b64url(signature)}});
   if(error){let message=data?.chyba;if(!message&&error.context){try{message=(await error.context.json())?.chyba}catch{}}throw new Error(message||"Zabezpečené načtení Supabase selhalo.")}
-  if(data?.overeno!==true||!Array.isArray(data.data?.sarze)||!Array.isArray(data.data?.kooperace)||!Array.isArray(data.data?.pohyby)||!Array.isArray(data.data?.zastavene)||!Array.isArray(data.data?.operacniFronta)||!Array.isArray(data.data?.kooperacniBaliky)||!Array.isArray(data.data?.vykresy))throw new Error("Supabase nevrátil platný stav skladu výrobků.");
+  if(data?.overeno!==true||!Array.isArray(data.data?.sarze)||!Array.isArray(data.data?.kooperace)||!Array.isArray(data.data?.pohyby)||!Array.isArray(data.data?.zastavene)||!Array.isArray(data.data?.operacniFronta)||!Array.isArray(data.data?.kooperacniBaliky)||!Array.isArray(data.data?.kooperacniBehy)||!Array.isArray(data.data?.vykresy))throw new Error("Supabase nevrátil platný stav skladu výrobků.");
   return data.data;
 }
 async function checkManagement(){
@@ -112,7 +112,7 @@ async function checkManagement(){
 }
 supabaseClient.auth.onAuthStateChange(event=>{if(event==="SIGNED_OUT")window.location.replace("login.html")});
 
-const state={sarze:[],kooperace:[],pohyby:[],zastavene:[],operacniFronta:[],kooperacniBaliky:[],vykresy:[],tavby:{}};
+const state={sarze:[],kooperace:[],pohyby:[],zastavene:[],operacniFronta:[],kooperacniBaliky:[],kooperacniBehy:[],vykresy:[],tavby:{}};
 const nf=new Intl.NumberFormat("cs-CZ");
 function esc(v){return String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#039;")}
 function ks(v){return nf.format(Number(v)||0)+" ks"}
@@ -127,69 +127,72 @@ function containsState(s,filter){
  const ops=activeCoops(s);
  return filter==="firm"?Number(s.u_firmy)>0:filter==="coop"?ops.length>0:filter==="inspection"?Number(s.ke_kontrole)>0:filter==="ready"?Number(s.hotovo)>0:filter==="reject"?(Number(s.neshoda)>0||stoppedQty(s)>0):filter==="shipped"?Number(s.expedovano)>0:true;
 }
+function cooperationNumber(behId,order,label){
+ const explicit=String(label||"").match(/(?:kooperace|\bC)\s*([123])\b/i);
+ if(explicit)return Number(explicit[1]);
+ const run=state.kooperacniBehy.find(b=>String(b.id)===String(behId));
+ const steps=(Array.isArray(run?.trasa)?run.trasa:[]).filter(s=>s.operace==="kooperace").sort((a,b)=>Number(a.poradi)-Number(b.poradi));
+ const step=order==null?steps[0]:steps.find(s=>Number(s.poradi)===Number(order));
+ const named=String(step?.nazev_kroku||"").match(/^Kooperace\s*([123])\b/i);
+ return named?Number(named[1]):step?steps.indexOf(step)+1:0;
+}
 function draw(){
- const number = value => Number(value)||0;
- const rowMap = new Map();
- const ensure = (drawing, route) => {
-  const product = String(drawing||"NEUVEDENO").trim()||"NEUVEDENO";
-  const pruvodka = String(route||"").trim();
-  const key = JSON.stringify([product,pruvodka]);
-  if(!rowMap.has(key)) rowMap.set(key,{product,pruvodka,sarze:[],firstAt:null,odstredeni:0,odmasteni:0,kooperace:0,prijem:0,hotovo:0,zastavene:0});
-  return rowMap.get(key);
+ const number=v=>Number(v)||0,rowMap=new Map();
+ const ensure=(drawing,route)=>{
+   const product=String(drawing||"NEUVEDENO").trim()||"NEUVEDENO",pruvodka=String(route||"").trim(),key=JSON.stringify([product,pruvodka]);
+   if(!rowMap.has(key))rowMap.set(key,{product,pruvodka,firstAt:null,odstredeni:0,odmasteni:0,ceka:0,coop:[0,0,0],unknown:0,kontrola:0,hotovo:0,expedice:0,zastavene:0});
+   return rowMap.get(key);
  };
- const markFirstAt=(row,value)=>{const time=new Date(value||"").getTime();if(Number.isFinite(time)&&(row.firstAt===null||time<row.firstAt))row.firstAt=time};
+ const mark=(row,v)=>{const t=Date.parse(v||"");if(Number.isFinite(t)&&(row.firstAt===null||t<row.firstAt))row.firstAt=t};
+ const addCoop=(row,n,qty)=>{if(n>=1&&n<=3)row.coop[n-1]+=qty;else row.unknown+=qty};
  state.sarze.forEach(s=>{
-  const row=ensure(s.vyrobek,s.zakazka);
-  row.sarze.push(s);
-  markFirstAt(row,s.vytvoreno_at);
-  row.hotovo+=number(s.hotovo);
-  row.prijem+=number(s.ke_kontrole);
-  row.zastavene+=number(s.neshoda);
-  row.kooperace+=activeCoops(s).reduce((sum,k)=>sum+number(k.ks),0);
+   const row=ensure(s.vyrobek,s.zakazka);mark(row,s.vytvoreno_at);
+   row.hotovo+=number(s.hotovo);row.kontrola+=number(s.ke_kontrole);row.expedice+=number(s.expedovano);
+   if(!stoppedFor(s).length)row.zastavene+=number(s.neshoda);
  });
- state.zastavene.forEach(z=>{
-  const remaining=remainingStopped(z);
-  if(remaining>0)ensure(z.cislo_vykresu,z.pruvodka).zastavene+=remaining;
- });
+ state.zastavene.forEach(z=>{const qty=remainingStopped(z);if(qty>0)ensure(z.cislo_vykresu,z.pruvodka).zastavene+=qty});
  state.operacniFronta.forEach(q=>{
-  const qty=number(q.cekajici_ks);
-  if(qty<=0)return;
-  const row=ensure(q.cislo_vykresu,q.pruvodka);
-  markFirstAt(row,q.vytvoreno_at);
-  if(q.operace==="odstredeni")row.odstredeni+=qty;
-  else if(q.operace==="odmasteni")row.odmasteni+=qty;
-  else if(q.operace==="kooperace"||q.operace==="prijem")row.kooperace+=qty;
-  else if(q.operace==="kontrola")row.prijem+=qty;
+   const qty=number(q.cekajici_ks);if(qty<=0)return;
+   const row=ensure(q.cislo_vykresu,q.pruvodka);mark(row,q.vytvoreno_at);
+   if(q.operace==="odstredeni")row.odstredeni+=qty;
+   else if(q.operace==="odmasteni")row.odmasteni+=qty;
+   else if(q.operace==="kooperace")row.ceka+=qty;
+   else if(q.operace==="kontrola")row.kontrola+=qty;
+   else if(q.operace==="prijem"){
+     const run=state.kooperacniBehy.find(b=>String(b.id)===String(q.beh_id));
+     const last=(Array.isArray(run?.trasa)?run.trasa:[]).filter(x=>x.operace==="kooperace").sort((a,b)=>Number(b.poradi)-Number(a.poradi))[0];
+     addCoop(row,last?cooperationNumber(q.beh_id,last.poradi,last.nazev_kroku):0,qty);
+   }
  });
  state.kooperacniBaliky.forEach(b=>{
-  const qty=Math.max(0,number(b.pocet_odeslano)-number(b.pocet_prijato)-number(b.pocet_nedoruceno));
-  if(qty<=0)return;
-  const row=ensure(b.cislo_vykresu,b.pruvodka);
-  markFirstAt(row,b.vytvoreno_at);
-  row.kooperace+=qty;
+   const qty=Math.max(0,number(b.pocet_odeslano)-number(b.pocet_prijato)-number(b.pocet_nedoruceno));if(qty<=0)return;
+   const row=ensure(b.cislo_vykresu,b.pruvodka);mark(row,b.vytvoreno_at);
+   addCoop(row,cooperationNumber(b.beh_id,b.poradi),qty);
  });
- const byDrawing=new Map();
- Array.from(rowMap.values()).forEach(row=>{
-  if(!byDrawing.has(row.product))byDrawing.set(row.product,[]);
-  byDrawing.get(row.product).push(row);
+ state.kooperace.forEach(k=>{
+   const qty=number(k.ks),batch=state.sarze.find(s=>String(s.id)===String(k.sarze_id));if(qty<=0||!batch)return;
+   const row=ensure(batch.vyrobek,batch.zakazka),m=String(k.operace||"").match(/(?:kooperace|C)\s*([123])\b/i);
+   addCoop(row,m?Number(m[1]):0,qty);
  });
- const oldestTime=rows=>Math.min(...rows.map(row=>row.firstAt??Infinity));
- const names=Array.from(byDrawing.keys()).sort((a,b)=>oldestTime(byDrawing.get(a))-oldestTime(byDrawing.get(b))||a.localeCompare(b,"cs",{numeric:true}));
- const allRows=Array.from(rowMap.values());
- document.getElementById("count").textContent=allRows.length+" "+(allRows.length===1?"položka":allRows.length<5?"položky":"položek");
- const out=document.getElementById("groups");
+ const byDrawing=new Map();for(const row of rowMap.values()){if(!byDrawing.has(row.product))byDrawing.set(row.product,[]);byDrawing.get(row.product).push(row)}
+ const allRows=[...rowMap.values()],out=document.getElementById("groups");
+ document.getElementById("count").textContent=allRows.length+" položek";
  if(!allRows.length){out.innerHTML='<div class="empty">Ve skladu zatím nejsou žádné výrobky ani rozpracované kusy.</div>';return}
+ const showUnknown=allRows.some(r=>r.unknown>0),infoMap=new Map(state.vykresy.map(x=>[String(x.cislo||"").trim(),x]));
+ const names=[...byDrawing.keys()].sort((a,b)=>a.localeCompare(b,"cs",{numeric:true}));
  out.innerHTML=names.map(name=>{
-  const rows=byDrawing.get(name).sort((a,b)=>(a.firstAt??Infinity)-(b.firstAt??Infinity)||a.pruvodka.localeCompare(b.pruvodka,"cs",{numeric:true}));
-  const ready=rows.reduce((n,row)=>n+row.hotovo,0);
-   const drawingInfo=new Map(state.vykresy.map(item=>[String(item.cislo||"").trim(),item]));
-   const tableRows=rows.map(row=>{const info=drawingInfo.get(String(row.product||"").trim())||{};return '<tr class="data-row"><td><span class="product">'+productDrawingLink(row.product)+'</span></td><td class="customer-drawing-value">'+esc(info.cislo_vykresu_zakaznika||"—")+'</td><td class="name-value">'+esc(info.nazev||"—")+'</td><td><span class="batch">'+materialRouteLink(row.pruvodka)+'</span></td><td class="tavba-value">'+materialHeatLink(state.tavby[String(row.pruvodka).trim()]||"—",row.pruvodka)+'</td><td class="qty">'+esc(ks(row.odstredeni))+'</td><td class="qty">'+esc(ks(row.odmasteni))+'</td><td class="qty coop">'+esc(ks(row.kooperace))+'</td><td class="qty">'+esc(ks(row.prijem))+'</td><td class="qty ready">'+esc(ks(row.hotovo))+'</td><td class="qty '+(row.zastavene>0?"bad":"")+'">'+esc(ks(row.zastavene))+'</td></tr>'}).join("");
-  return '<section class="group"><div class="group-head"><h2>'+esc(name)+'</h2><span>Hotové k expedici: '+esc(ks(ready))+'</span></div><div class="table-wrap"><table><thead><tr><th>VÝKRES</th><th>VÝKRES ZÁKAZNÍKA</th><th>NÁZEV</th><th>PRŮVODKA</th><th>TAVBA</th><th>ODSTŘEDĚNÍ</th><th>ODMAŠTĚNÍ</th><th>KOOPERACE</th><th>PŘÍJEM</th><th>HOTOVÉ K EXPEDICI</th><th>ZASTAVENÉ</th></tr></thead><tbody>'+tableRows+'</tbody></table></div></section>';
+   const rows=byDrawing.get(name).sort((a,b)=>(a.firstAt??Infinity)-(b.firstAt??Infinity)||a.pruvodka.localeCompare(b.pruvodka,"cs",{numeric:true}));
+   const ready=rows.reduce((n,r)=>n+r.hotovo,0);
+   const body=rows.map(row=>{
+     const info=infoMap.get(row.product)||{},cells=[row.odstredeni,row.odmasteni,row.ceka,...row.coop,...(showUnknown?[row.unknown]:[]),row.kontrola,row.hotovo,row.expedice,row.zastavene];
+     return '<tr class="data-row"><td><span class="product">'+productDrawingLink(row.product)+'</span></td><td class="customer-drawing-value">'+esc(info.cislo_vykresu_zakaznika||"—")+'</td><td class="name-value">'+esc(info.nazev||"—")+'</td><td><span class="batch">'+materialRouteLink(row.pruvodka)+'</span></td><td class="tavba-value">'+materialHeatLink(state.tavby[String(row.pruvodka).trim()]||"—",row.pruvodka)+'</td>'+cells.map((v,i)=>'<td class="qty '+(i===cells.length-1&&v>0?"bad":i>=3&&i<6?"coop":"")+'">'+esc(ks(v))+'</td>').join("")+'</tr>';
+   }).join("");
+   return '<section class="group"><div class="group-head"><h2>'+esc(name)+'</h2><span>Hotové k expedici: '+esc(ks(ready))+'</span></div><div class="table-wrap"><table><thead><tr><th>VÝKRES</th><th>VÝKRES ZÁKAZNÍKA</th><th>NÁZEV</th><th>PRŮVODKA</th><th>TAVBA</th><th>ODSTŘEDĚNÍ</th><th>ODMAŠTĚNÍ</th><th>ČEKÁ NA ODESLÁNÍ</th><th>KOOPERACE 1</th><th>KOOPERACE 2</th><th>KOOPERACE 3</th>'+(showUnknown?'<th>KOOPERACE NEURČENÁ</th>':'')+'<th>KONTROLA</th><th>HOTOVÉ K EXPEDICI</th><th>EXPEDICE</th><th>ZASTAVENÉ</th></tr></thead><tbody>'+body+'</tbody></table></div></section>';
  }).join("");
 }
 async function loadStatus(){
  const result=await secureRead();
- state.sarze=result.sarze;state.kooperace=result.kooperace;state.pohyby=result.pohyby;state.zastavene=result.zastavene;state.operacniFronta=result.operacniFronta;state.kooperacniBaliky=result.kooperacniBaliky;state.vykresy=result.vykresy;
+ state.sarze=result.sarze;state.kooperace=result.kooperace;state.pohyby=result.pohyby;state.zastavene=result.zastavene;state.operacniFronta=result.operacniFronta;state.kooperacniBaliky=result.kooperacniBaliky;state.kooperacniBehy=result.kooperacniBehy;state.vykresy=result.vykresy;
  const routes=[...new Set([...state.sarze.map(x=>x.zakazka),...state.operacniFronta.map(x=>x.pruvodka),...state.kooperacniBaliky.map(x=>x.pruvodka),...state.zastavene.map(x=>x.pruvodka)].map(x=>String(x??"").trim()).filter(Boolean))];
  try{state.tavby=await window.loadMaterialHeats(routes)}catch(error){state.tavby={};const message=document.getElementById("accessMessage");message.textContent="Tavby z historie materiálu se nepodařilo načíst: "+(error?.message||String(error));message.classList.remove("hidden")}
  document.getElementById("loading").classList.add("hidden");draw();
