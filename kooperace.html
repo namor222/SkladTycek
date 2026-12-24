@@ -122,16 +122,39 @@ function renderQueue(){
  host.replaceChildren(...first);
  if(!first.length){host.className="empty";host.textContent="Na první kooperaci teď nečekají žádné kusy."}
 }
-function renderPackages(){const host=document.getElementById("packages"),items=(dataState?.baliky||[]).filter(x=>!x.uzavreno_at&&Number(x.pocet_odeslano)>Number(x.pocet_prijato)+Number(x.pocet_nedoruceno||0)).sort((a,b)=>new Date(a.vytvoreno_at)-new Date(b.vytvoreno_at));if(!items.length&&!laterQueueItems.length){host.className="empty";host.textContent="V kooperacích teď nejsou žádné kusy.";return}host.className="queue";host.innerHTML=items.map(x=>{const left=Number(x.pocet_odeslano)-Number(x.pocet_prijato)-Number(x.pocet_nedoruceno||0);return '<article class="item"><div class="item-top"><div><div class="drawing"><span class="drawing-label">Výkres </span><span class="drawing-number">'+productDrawingLink(x.cislo_vykresu)+'</span><span class="route-label"> · Průvodka </span><span class="route-number">'+materialRouteLink(x.pruvodka)+'</span></div><div class="supplier">Kooperant: '+esc(supplierLabel(x))+'</div><div class="route">Odeslal osobní číslo '+esc(x.osobni_cislo||"—")+' · '+esc(new Intl.DateTimeFormat("cs-CZ",{dateStyle:"short",timeStyle:"short"}).format(new Date(x.vytvoreno_at)))+'</div></div><div class="pending">'+nf.format(left)+' ks stále u kooperanta</div></div><div class="blocked-meta">Odesláno: '+nf.format(Number(x.pocet_odeslano))+' ks · Vráceno: '+nf.format(Number(x.pocet_prijato))+' ks</div></article>'}).join("");
- host.querySelectorAll(".item").forEach((article,index)=>{
-   const item=items[index],left=Number(item.pocet_odeslano)-Number(item.pocet_prijato)-Number(item.pocet_nedoruceno||0),next=followingStep(item),forward=next?.operace==="kooperace";
-   article.dataset.coop=String(coopNumber(item));
-   const form=document.createElement("form");
-   form.className="item-form";
-   form.innerHTML='<div class="field"><label>'+(forward?'Počet kusů k odeslání':'Přijatý počet kusů')+'</label><input name="pocet" type="number" min="1" step="1" max="'+esc(left)+'" value="'+esc(left)+'" required></div><button class="btn btn-primary" type="submit">'+(forward?'Odeslat':'Potvrdit příjem')+'</button>';
-   form.addEventListener("submit",e=>receivePackage(e,item.id,left,forward));
-   article.append(form);
- });
+async function processGroup(event,ids,max,forward){
+ event.preventDefault();
+ const form=event.currentTarget,button=form.querySelector("button"),quantity=Number(form.elements.pocet.value);
+ if(!Number.isSafeInteger(quantity)||quantity<1||quantity>max){msg("Zadejte celý počet od 1 do "+nf.format(max)+".",true);return}
+ button.disabled=true;
+ try{
+   await secureCall("zpracovat-skupinu-kooperace",{baliky_ids:ids,pocet:quantity,odeslat_dale:forward});
+   await load();
+   msg((forward?"Odesláno do další kooperace: ":"Příjem potvrzen: ")+nf.format(quantity)+" ks.");
+ }catch(error){msg(error.message||"Skupinu balíků se nepodařilo zpracovat.",true)}
+ finally{button.disabled=false}
+}
+function renderPackages(){
+ const host=document.getElementById("packages"),items=(dataState?.baliky||[]).filter(x=>!x.uzavreno_at&&Number(x.pocet_odeslano)>Number(x.pocet_prijato)+Number(x.pocet_nedoruceno||0)).sort((a,b)=>new Date(a.vytvoreno_at)-new Date(b.vytvoreno_at)||Number(a.id)-Number(b.id));
+ if(!items.length&&!laterQueueItems.length){host.className="empty";host.textContent="V kooperacích teď nejsou žádné kusy.";return}
+ host.className="queue";host.replaceChildren();
+ const groups=new Map();
+ for(const item of items){
+   const next=followingStep(item),key=JSON.stringify([coopNumber(item),item.cislo_vykresu,item.pruvodka,supplierLabel(item),next?.operace||""]);
+   if(!groups.has(key))groups.set(key,[]);
+   groups.get(key).push(item);
+ }
+ for(const group of groups.values()){
+   const item=group[0],left=group.reduce((sum,x)=>sum+Number(x.pocet_odeslano)-Number(x.pocet_prijato)-Number(x.pocet_nedoruceno||0),0);
+   const sent=group.reduce((sum,x)=>sum+Number(x.pocet_odeslano),0),received=group.reduce((sum,x)=>sum+Number(x.pocet_prijato),0);
+   const next=followingStep(item),forward=next?.operace==="kooperace",valid=forward||next?.operace==="prijem";
+   const article=document.createElement("article");article.className="item";article.dataset.coop=String(coopNumber(item));
+   article.innerHTML='<div class="item-top"><div><div class="drawing"><span class="drawing-label">Výkres </span><span class="drawing-number">'+productDrawingLink(item.cislo_vykresu)+'</span><span class="route-label"> · Průvodka </span><span class="route-number">'+materialRouteLink(item.pruvodka)+'</span></div><div class="supplier">Kooperant: '+esc(supplierLabel(item))+'</div></div><div class="pending">'+nf.format(left)+' ks stále u kooperanta</div></div><div class="blocked-meta">Odesláno: '+nf.format(sent)+' ks · Vráceno: '+nf.format(received)+' ks · Balíků: '+nf.format(group.length)+'</div>';
+   const form=document.createElement("form");form.className="item-form";
+   form.innerHTML='<div class="field"><label>'+(forward?'Počet kusů k odeslání':'Přijatý počet kusů')+'</label><input name="pocet" type="number" min="1" step="1" max="'+esc(Math.min(left,100000000))+'" value="'+esc(Math.min(left,100000000))+'" required></div><button class="btn btn-primary" type="submit" '+(!valid||group.length>1000?'disabled':'')+'>'+(forward?'Odeslat':'Potvrdit příjem')+'</button>';
+   if(!valid){const note=document.createElement("p");note.textContent="Další krok trasy není dostupný. Obnovte seznam.";article.append(note)}
+   form.addEventListener("submit",e=>processGroup(e,group.map(x=>Number(x.id)),left,forward));article.append(form);host.append(article);
+ }
  for(const article of laterQueueItems){
    const note=document.createElement("div");note.className="blocked-meta";note.textContent="Čeká na odeslání do této kooperace";article.prepend(note);host.append(article);
  }
