@@ -52,10 +52,13 @@ body.edit-unlocked tbody td[contenteditable=true]:focus{box-shadow:inset 0 0 0 2
 </style><style>
 .table-shell{overflow:hidden;max-height:none;scroll-behavior:auto;overflow-anchor:none}
 @media(max-width:650px){.table-shell{max-height:none;touch-action:pan-y}}
+</style><style>
+#sheetTable td.drawing-cell .product-drawing-link{color:#0874d1;font-size:16px;font-weight:800;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 </style></head>
 <body><div class="page">
 <header class="topbar"><img src="logo.png?v=20261130" alt="KovoHladil" class="logo"><div class="toolbar"><a href="objednávky.html" class="back-button"><span aria-hidden="true">←</span>ZPĚT</a><button type="button" class="action-button lock-button" id="editLock" aria-label="Odemknout úpravy" aria-pressed="false" title="Odemknout úpravy">🔒</button><button type="button" class="action-button save-button" id="addDrawing" hidden>＋ Nový kus</button><button type="button" class="action-button save-button" id="saveSheet" hidden>Uložit</button></div></header>
 <main><div class="heading"><h1>Kalkulace</h1></div><div id="info" role="status" aria-live="polite"></div><div class="top-scroll" id="topScroll" aria-label="Vodorovný posuv tabulky"><div id="topScrollInner"></div></div><div class="table-shell" id="tableShell"><table id="sheetTable"><thead></thead><tbody></tbody></table></div></main>
+<script src="material-route-history.js?v=20261224-drawing"></script>
 <script>
 const SUPABASE_URL="https://gmawlmsizglrnjmjegmx.supabase.co";
 const SUPABASE_KEY="sb_publishable_vR83XyBMZWGM5r7pf8GizA_AWRmgM9i";
@@ -66,7 +69,7 @@ function b64url(buffer){let s="";for(const b of new Uint8Array(buffer))s+=String
 async function approveBrowser(){const{pair,key}=await browserKey();const{data:challenge,error}=await supabaseClient.functions.invoke("schvalovani-prohlizecu",{body:{akce:"vyzva",verejny_klic:key}});if(error||!challenge?.vyzva||!challenge?.vyzva_id)throw new Error("Nepodařilo se ověřit schválený prohlížeč.");const sig=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},pair.privateKey,new TextEncoder().encode(challenge.vyzva));const{data:result,error:verifyError}=await supabaseClient.functions.invoke("schvalovani-prohlizecu",{body:{akce:"overit",verejny_klic:key,vyzva_id:challenge.vyzva_id,podpis:b64url(sig)}});if(verifyError||result?.overeno!==true)throw new Error("Prohlížeč není schválený.")}
 async function secureCall(action,parameters=null){const{pair,key}=await browserKey();const{data:challenge,error:challengeError}=await supabaseClient.functions.invoke("schvalovani-prohlizecu",{body:{akce:"vyzva",verejny_klic:key}});if(challengeError||!challenge?.vyzva||!challenge?.vyzva_id)throw new Error("Ověření požadavku se nezdařilo.");const command={akce:action,metoda:"POST",cesta:"/functions/v1/vykresy-bezpecne",parametry:parameters};const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(command)));const hash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");const sig=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},pair.privateKey,new TextEncoder().encode(challenge.vyzva+":vykresy-bezpecne:v2:"+hash));const{data,error}=await supabaseClient.functions.invoke("vykresy-bezpecne",{body:{...command,verejny_klic:key,vyzva_id:challenge.vyzva_id,podpis:b64url(sig)}});if(error||data?.overeno!==true){let msg=data?.chyba;try{msg=(await error.context.json()).chyba}catch{}throw new Error(msg||"Požadavek na kalkulaci selhal.")}return data.data}
 const el=id=>document.getElementById(id),info=el("info"),save=el("saveSheet"),lock=el("editLock"),add=el("addDrawing"),table=el("sheetTable");
-let rows=[],firms=new Map(),active=null,open=false,dirty=false,busy=false,timer,seq=0;
+let rows=[],firms=new Map(),drawingFolders=new Set(),active=null,open=false,dirty=false,busy=false,timer,seq=0;
 const groups=[
  ["Základ","base",{prodej:"Kč/kus",total:"Kalkulace",vykres:"Výkres",vykres_zakaznika:"Výkres zákazníka",nazev:"Název",zakaznik:"Kód zákazníka",firma:"Zákazník",davka:"Ks/dávka",stroj:"Stroj",hodiny:"Seřízení (h)",sekundy:"Čas výroby (s)",spin:"Odstředění (ks/h)",wash:"Odmaštění (ks/h)"}],
  ...[1,2,3].map(i=>["Kooperace "+i,"cooperation",{["dod"+i]:"Kód dodavatele",["firma"+i]:"Dodavatel",["cena"+i]:"Kč/kus",["popis"+i]:i===1?"PU":"Popis"}]),
@@ -84,14 +87,22 @@ function render(){
  }
  for(const row of rows){
  const tr=body.insertRow(),v=row.vstupy,r=row.result;
- tr.tabIndex=0;tr.className="row-edit";tr.onclick=()=>edit(row,tr);tr.onkeydown=e=>{if(e.key==="Enter")edit(row,tr)};
+ tr.tabIndex=0;tr.className="row-edit";tr.onclick=e=>{if(!e.target.closest("[data-product-drawing]"))edit(row,tr)};tr.onkeydown=e=>{if(e.key==="Enter"&&e.target===tr)edit(row,tr)};
  for(const [,z,fields] of groups){
  if(z!=="base")node("td",tr,"","red-separator");
  for(const k of Object.keys(fields)){
  let x=v[k];
  if(k.startsWith("firma"))x=firms.get(String(v[k==="firma"?"zakaznik":"dod"+k.slice(-1)]??"").trim());
  let str=k==="total"?r.total==null?"Doplnit":fmt(r.total,2):k==="pieces"||k==="waste"?fmt(r[k]):x==null||x===0?"":typeof x==="number"?fmt(x).replaceAll("\u00a0",""):x;
- const td=node("td",tr,str,z+"-cell");td.title=k==="total"?r.errors.join(" · ")||str:str;
+ const td=node("td",tr,str,z+"-cell");
+ if(k==="vykres"){
+   const code=String(x??"").replace(/\s/g,"");
+   if(drawingFolders.has(code)&&/^[0-9]{5}$/.test(code)){
+     td.innerHTML=productDrawingLink(code);
+     td.classList.add("drawing-cell");
+   }
+ }
+ td.title=k==="total"?r.errors.join(" · ")||str:str;
  if(k==="total"){td.style.fontWeight="bold";td.style.color=r.total==null?"#9b4800":"#126733"}
  }
  }
@@ -168,7 +179,7 @@ save.onclick=async()=>{
 async function refresh(){
  if(busy||dirty)return;
  const token=seq,p=await secureCall("kusy");if(token!==seq||dirty||busy)return;
- rows=p.rows;firms=new Map(p.companies);
+ rows=p.rows;firms=new Map(p.companies);drawingFolders=new Set(p.folders.map(f=>String(f.cislo).trim()));
  for(const [id,values] of Object.entries({vykres:p.folders.map(f=>[f.cislo,f.nazev]),zakaznik:p.companies,smkh:p.bars.map(x=>[x]),stroj:[["10"],["20"],["32"],["KOO"]]})){
  el(id)?.remove();const list=node("datalist",document.body);list.id=id;for(const [v,t] of values)node("option",list,t||"").value=v
  }
