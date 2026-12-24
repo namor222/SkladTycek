@@ -57,7 +57,10 @@ main{width:min(1450px,100%);margin:auto}
 @media(max-width:560px){.product-data{padding:12px}.product-grid{grid-template-columns:1fr}.product-group{padding:12px}.product-calc{overflow-x:auto}.product-calc table{min-width:520px}}
 </style>
 <style>.folder-note{max-width:160px;color:var(--muted);font-size:12px;line-height:1.35;text-align:center;overflow-wrap:anywhere}</style>
-</head>
+<style>
+/* V otevřené složce zůstává náhled výkresu a ovládání souboru. */
+#detail #foldermetadata,#detail #foldertitle{display:none!important}
+</style></head>
 <body>
 <header><h1>Výkresy</h1><div class="folder-toolbar"><div id="folderactions" hidden><button type="button" class="back" id="editlock" aria-label="Odemknout úpravy" aria-pressed="false" title="Odemknout úpravy">🔒</button><button class="back" id="backfolder" hidden>← Složky</button></div><a class="back" href="technologie.html">← ZPĚT</a></div></header><main><p id="info" role="status"></p><section id="list"><section id="folders"></section></section><section id="detail" hidden><h2 id="foldertitle"></h2><section id="foldermetadata" aria-label="Údaje složky" hidden><div class="metadata-row"><div><span>Název</span><strong id="foldernamevalue">—</strong></div><div><span>Číslo výkresu zákazníka</span><strong id="customernumbervalue">—</strong></div><div><span>Materiál</span><strong id="materialvalue">—</strong></div></div><form id="metadataform" hidden><label>Název<input id="foldername" maxlength="160" autocomplete="off"></label><label>Číslo výkresu zákazníka<input id="customernumber" maxlength="100" autocomplete="off"></label><label>Materiál<input id="foldermaterial" maxlength="160" autocomplete="off"></label><button class="back" type="submit">Uložit údaje</button></form></section><div id="preview"></div><form id="upload"><input type="file" id="file" accept="image/jpeg,image/png,image/webp,application/pdf" required><button class="back">Uložit výkres</button></form></section></main>
 <script>
