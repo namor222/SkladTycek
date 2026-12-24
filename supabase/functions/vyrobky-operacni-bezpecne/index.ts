@@ -151,7 +151,12 @@ Deno.serve(async(req:Request)=>{
         rows(admin,"sklad_vyrobku_zastavene_historie","vytvoreno_at"),
         rows(admin,"sklad_vyrobku_kooperacni_balicky","vytvoreno_at"),
       ]);
-      return odpoved({overeno:true,data:{fronta:fronta.filter(x=>Number(x.cekajici_ks)>0),trasy,behy,odmastene,historie,zastavene,vyrizeni,vahy,baliky:baliky.filter(x=>!x.uzavreno_at&&Number(x.pocet_prijato)<Number(x.pocet_odeslano))}});
+      const prvniKroky=trasy.filter(x=>Number(x.poradi)===1);
+      const zahajitelne={
+        odstredeni:prvniKroky.filter(x=>x.operace==="odstredeni").map(x=>x.cislo_vykresu),
+        odmasteni:prvniKroky.filter(x=>x.operace==="odmasteni").map(x=>x.cislo_vykresu)
+      };
+      return odpoved({overeno:true,data:{zahajitelne,fronta:fronta.filter(x=>Number(x.cekajici_ks)>0),trasy,behy,odmastene,historie,zastavene,vyrizeni,vahy,baliky:baliky.filter(x=>!x.uzavreno_at&&Number(x.pocet_prijato)<Number(x.pocet_odeslano))}});
     }
     if(body.akce==="cteni-historie-materialu-pruvodky"){
       const p=body.parametry as Record<string,unknown>;
