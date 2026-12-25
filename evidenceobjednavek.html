@@ -33,6 +33,12 @@ table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:12px 9px
 <label>Přijato dne *<input id="received" type="date" required></label>
 <label>Datum objednávky<input id="orderDate" type="date"></label>
 <label>Měna<select id="currency"><option>CZK</option><option>EUR</option><option>USD</option><option>GBP</option><option>PLN</option></select></label>
+<div id="frameworkDates" class="wide grid" hidden>
+<label>Platnost od<input id="validFrom" type="date"></label>
+<label>Platnost do<input id="validTo" type="date"></label>
+<label style="justify-content:center;flex-direction:row;align-items:center"><input id="indefinite" type="checkbox" style="width:auto;min-height:0"> Bez určeného konce</label>
+</div>
+<label id="frameworkLink" hidden>Rámcová objednávka<select id="framework"><option value="">Bez vazby</option></select></label>
 <label>Navazuje na objednávku<input id="parent" maxlength="200" placeholder="Číslo rámcové nebo původní objednávky"></label>
 <label>Stav<select id="status"><option value="nova">Nová</option><option value="zpracovava_se">Zpracovává se</option><option value="uzavrena">Uzavřená</option><option value="stornovana">Stornovaná</option></select></label>
 <label>Zdroj e-mailu<input id="source" maxlength="500" placeholder="Předmět nebo odkaz na zprávu"></label>
@@ -45,6 +51,8 @@ table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:12px 9px
 <div id="history" hidden></div></div></form></section>
 <section id="listing" hidden><div class="panel"><div class="filters">
 <label>Zákazník<select id="filterCustomer"></select></label>
+<label>Typ<select id="filterType"><option value="">Všechny typy</option><option value="objednavka">Objednávka</option><option value="ramcova">Rámcová</option><option value="dilci">Dílčí dodávka</option><option value="zmena">Změna</option></select></label>
+<label>Rok platnosti rámcové<input id="validYear" type="number" min="1900" max="9999" placeholder="Všechny roky"></label>
 <label>Rok přijetí<input id="year" type="number" min="1900" max="9999" placeholder="Všechny roky"></label>
 <label>Číslo objednávky<input id="search" maxlength="100" placeholder="Hledat číslo"></label>
 <button id="filter">Vyhledat</button></div></div>
@@ -70,6 +78,30 @@ function dateText(s){return s?new Date(s+"T12:00:00").toLocaleDateString("cs-CZ"
 function norm(s){return String(s??"").replace(/\s/g,"").toUpperCase()}
 function fillCustomers(select,all){select.replaceChildren();const opt=element("option",select,all?"Všichni zákazníci":"Vyberte zákazníka");opt.value="";for(const [code,name] of customers){const o=element("option",select,code+" · "+name);o.value=code}}
 function mark(){if(!busy)dirty=true}
+let frameworkSeq=0;
+function frameworkVisibility(){
+ const type=$("type").value;
+ $("frameworkDates").hidden=type!=="ramcova";
+ $("frameworkLink").hidden=!["dilci","zmena"].includes(type);
+ $("validTo").disabled=$("indefinite").checked;
+ if($("indefinite").checked)$("validTo").value="";
+}
+async function loadFramework(selected=""){
+ const ticket=++frameworkSeq,select=$("framework"),customer=$("customer").value;select.disabled=false;
+ select.replaceChildren();const blank=element("option",select,"Bez vazby");blank.value="";
+ if(!customer||!["dilci","zmena"].includes($("type").value))return;
+ select.disabled=true;
+ try{
+ const rows=await secureCall("objednavky_ramcove",{zakaznik:customer});
+ if(ticket!==frameworkSeq)return;
+ for(const r of rows){if(record&&r.id===record.id)continue;const o=element("option",select,(r.cislo_objednavky||"OBJ-"+r.id)+" · "+(r.platnost_od?dateText(r.platnost_od):"bez začátku")+" – "+(r.platnost_do?dateText(r.platnost_do):"bez konce"));o.value=String(r.id)}
+ select.value=String(selected||"");
+ }catch(e){if(ticket===frameworkSeq)message(e.message,true)}
+ finally{if(ticket===frameworkSeq)select.disabled=false}
+}
+$("type").onchange=()=>{frameworkVisibility();loadFramework();mark()};
+$("customer").onchange=()=>{loadFramework();mark()};
+$("indefinite").onchange=()=>{frameworkVisibility();mark()};
 function addItem(v={}){
  if($("items").children.length>=100){message("Nejvýše 100 položek.",true);return}
  const box=element("div",$("items"),"","item");box.dataset.seq=String(++itemSeq);
@@ -101,12 +133,16 @@ function openEditor(r=null){
  $("subtitle").textContent="Údaje přepište z e-mailu nebo jeho přílohy.";
  $("customer").value=r?.zakaznik_kod||"";$("number").value=r?.cislo_objednavky||"";$("type").value=r?.typ||"objednavka";
  $("received").value=r?.prijato_dne||today();$("orderDate").value=r?.datum_objednavky||"";$("currency").value=r?.mena||"CZK";
+ $("validFrom").value=r?.platnost_od||"";$("validTo").value=r?.platnost_do||"";
+ $("indefinite").checked=r?.typ==="ramcova"&&!r.platnost_do;frameworkVisibility();loadFramework(r?.ramcova_id||"");
  $("parent").value=r?.vazba||"";$("status").value=r?.stav||"nova";$("source").value=r?.zdroj||"";$("note").value=r?.poznamka||"";
  $("items").replaceChildren();for(const v of (r?.polozky?.length?r.polozky:[{}]))addItem(v);
  $("historyBtn").hidden=!r;$("history").hidden=true;$("history").replaceChildren();message("");window.scrollTo(0,0);
 }
 function payload(){return {id:record?.id??null,verze:record?.verze??null,zakaznik_kod:$("customer").value,cislo_objednavky:$("number").value.trim(),
  typ:$("type").value,prijato_dne:$("received").value,datum_objednavky:$("orderDate").value||null,mena:$("currency").value,
+ platnost_od:$("type").value==="ramcova"?$("validFrom").value||null:null,platnost_do:$("type").value==="ramcova"?$("validTo").value||null:null,
+ ramcova_id:["dilci","zmena"].includes($("type").value)?$("framework").value||null:null,
  vazba:$("parent").value.trim(),stav:$("status").value,zdroj:$("source").value.trim(),poznamka:$("note").value.trim(),polozky:itemValues()}}
 async function saveOrder(e){
  e.preventDefault();if(busy)return;const p=payload();
@@ -118,16 +154,16 @@ async function saveOrder(e){
 function showList(){record=null;dirty=false;$("editor").hidden=true;$("listing").hidden=false;$("title").textContent="Seznam objednávek";$("subtitle").textContent="Vyhledejte objednávku podle zákazníka, roku nebo čísla.";message("");offset=0;loadList()}
 async function loadList(){
  $("list").textContent="Načítám…";const ticket=++listSeq;
- try{const p=await secureCall("objednavky_cteni",{offset,rok:$("year").value,zakaznik:$("filterCustomer").value,hledani:$("search").value.trim()});if(ticket!==listSeq)return;
+ try{const p=await secureCall("objednavky_cteni",{offset,rok:$("year").value,typ:$("filterType").value,rok_platnosti:$("validYear").value,zakaznik:$("filterCustomer").value,hledani:$("search").value.trim()});if(ticket!==listSeq)return;
  total=p.count;const host=$("list");host.replaceChildren();
  if(!p.rows.length){element("p",host,"Žádné objednávky pro tento výběr.","muted")}
  else{
  const table=element("table",host),head=element("thead",table),hr=element("tr",head);
- for(const t of ["Číslo","Zákazník","Typ","Přijato","Položky","Stav"])element("th",hr,t);
+ for(const t of ["Číslo","Zákazník","Typ","Přijato","Platnost","Položky","Stav"])element("th",hr,t);
  const body=element("tbody",table);
  for(const r of p.rows){const tr=element("tr",body);tr.tabIndex=0;
- const vals=[r.cislo_objednavky||"OBJ-"+String(r.id).padStart(6,"0"),customers.get(r.zakaznik_kod)||r.zakaznik_kod,types[r.typ],dateText(r.prijato_dne),String(r.polozky.length),statuses[r.stav]];
- vals.forEach((v,i)=>{const td=element("td",tr,v);td.dataset.label=["Číslo","Zákazník","Typ","Přijato","Položky","Stav"][i]});
+ const vals=[r.cislo_objednavky||"OBJ-"+String(r.id).padStart(6,"0"),customers.get(r.zakaznik_kod)||r.zakaznik_kod,types[r.typ],dateText(r.prijato_dne),r.typ==="ramcova"?(r.platnost_od?dateText(r.platnost_od):"—")+" – "+(r.platnost_do?dateText(r.platnost_do):"bez konce"):"—",String(r.polozky.length),statuses[r.stav]];
+ vals.forEach((v,i)=>{const td=element("td",tr,v);td.dataset.label=["Číslo","Zákazník","Typ","Přijato","Platnost","Položky","Stav"][i]});
  tr.onclick=()=>openEditor(r);tr.onkeydown=e=>{if(e.key==="Enter")openEditor(r)};
  }
  }
