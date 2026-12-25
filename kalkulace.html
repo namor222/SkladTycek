@@ -180,7 +180,7 @@ async function refresh(){
  if(busy||dirty)return;
  const token=seq,p=await secureCall("kusy");if(token!==seq||dirty||busy)return;
  rows=p.rows;firms=new Map(p.companies);drawingFolders=new Set(p.folders.map(f=>String(f.cislo).trim()));
- for(const [id,values] of Object.entries({vykres:p.folders.map(f=>[f.cislo,f.nazev]),zakaznik:p.companies,smkh:p.bars.map(x=>[x]),stroj:[["10"],["20"],["32"],["KOO"]]})){
+ for(const [id,values] of Object.entries({vykres:p.folders.map(f=>[f.cislo,f.nazev]),zakaznik:p.companies,smkh:p.bars.map(x=>[x]),stroj:[["KMX"],["JSL 20"],["JSL 32"],["KOO"]]})){
  el(id)?.remove();const list=node("datalist",document.body);list.id=id;for(const [v,t] of values)node("option",list,t||"").value=v
  }
  const id=active?.id;closeEditor();render();const i=rows.findIndex(x=>x.id===id);if(i>=0)edit(rows[i],table.tBodies[0].rows[i])
