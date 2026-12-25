@@ -8,36 +8,35 @@ header{background:#fff;border-bottom:1px solid #d5deea;display:flex;align-items:
 header img{width:205px;max-width:45%;height:auto}main{padding:20px 24px;max-width:1800px;margin:auto}
 h1{font-size:clamp(25px,4vw,36px);margin:0}h2,h3,p{margin:0}.muted{color:#52667e}.toolbar,.actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .toolbar{justify-content:space-between;margin:16px 0}
-button,.btn{border:1px solid #c5d2df;background:white;color:#14233b;border-radius:8px;padding:9px 14px;min-height:38px;font:700 14px Arial;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+button,.btn{border:1px solid #c5d2df;background:white;color:#14233b;border-radius:8px;padding:9px 14px;min-height:38px;font:700 14px Arial;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
 button:hover,.btn:hover{background:#e8eff6}button.primary{background:#146b49;border-color:#146b49;color:white}button:disabled{opacity:.55;cursor:default}
-.calendar{height:calc(100dvh - 200px);min-height:330px;overflow:auto;position:relative;background:white;border:1px solid #cbd9e6;border-radius:12px;overflow-anchor:none;scrollbar-color:#9caec0 #edf2f7}
-.calendar-inner{min-width:1070px;--cols:90px repeat(6,minmax(158px,1fr));--day:192px}
-.calendar-head,.calendar-body{display:grid;grid-template-columns:var(--cols)}
+.calendar{height:calc(100dvh - 200px);min-height:330px;overflow:auto;position:relative;background:white;border:1px solid #cbd9e6;border-radius:12px;overflow-anchor:none;scrollbar-color:#9caec0 #edf2f7;--rail:145px;--day:256px}
+.calendar-inner{width:max-content;min-width:100%}
+.calendar-head,.machine-row{display:flex;align-items:stretch}
 .calendar-head{position:sticky;top:0;z-index:5;background:#e6eef7;box-shadow:0 1px 0 #bacbdc}
-.head-date,.machine-head{min-height:54px;padding:8px;border-right:1px solid #c5d4e4;display:flex;align-items:center;justify-content:space-between;gap:5px;font-weight:700}
-.head-date{position:sticky;left:0;z-index:6;background:#e6eef7;justify-content:center}
-.machine-head button{min-height:29px;padding:3px 8px;font-size:17px}
-.date-rail{position:sticky;left:0;z-index:3;background:#f5f8fc;border-right:1px solid #bdcddd}
-.day-label{height:var(--day);border-bottom:1px solid #bacbdc;padding:10px 6px;text-align:center;font-weight:700;font-size:14px}
-.day-label small{display:block;color:#63788f;font-weight:400;margin-top:3px}
-.day-label.today{background:#deeee7;color:#125b3e}
-.machine-track{position:relative;border-right:1px solid #c8d6e4;background:repeating-linear-gradient(to bottom,transparent 0,transparent 47px,#e6edf4 47px,#e6edf4 48px),repeating-linear-gradient(to bottom,#fff 0,#fff 191px,#b9ccdf 191px,#b9ccdf 192px)}
-.track-days{position:absolute;inset:0}.track-day{height:var(--day);cursor:crosshair}
-.track-day:nth-child(even){background:#dce7f318}.track-day.today{background:#b6dfc526}
+.corner,.machine-label{position:sticky;left:0;flex:0 0 var(--rail);width:var(--rail);z-index:3;background:#e6eef7;border-right:1px solid #b9ccdf;display:flex;align-items:center;justify-content:space-between;gap:5px;padding:10px;font-weight:700}
+.corner{justify-content:center;z-index:6}
+.date-head{width:var(--day);flex:none;border-right:1px solid #b9ccdf;padding:9px 8px 5px;text-align:center;font-weight:700}
+.date-head small{display:flex;justify-content:space-between;color:#61768c;font-size:11px;font-weight:400;margin-top:6px}
+.date-head.today,.machine-label.today{background:#deeee7;color:#125b3e}
+.machine-label{background:#f0f5fa;border-bottom:1px solid #b9ccdf;font-size:16px}
+.machine-label button{min-height:29px;padding:3px 8px;font-size:17px}
+.machine-track{position:relative;flex:none;border-bottom:1px solid #b9ccdf;background:repeating-linear-gradient(to right,transparent 0,transparent 63px,#e6edf4 63px,#e6edf4 64px),repeating-linear-gradient(to right,#fff 0,#fff 255px,#b9ccdf 255px,#b9ccdf 256px)}
+.track-days{position:absolute;inset:0;display:flex}.track-day{width:var(--day);flex:none;cursor:crosshair}.track-day.today{background:#b6dfc526}
 .job{position:absolute;z-index:2;border:1px solid #9dbdab;border-left:4px solid #24835c;border-radius:7px;background:#e8f4ec;color:#16452f;padding:5px 7px;text-align:left;overflow:hidden;display:block;min-height:0;font:13px Arial;cursor:pointer;line-height:1.25}
 .job:hover{background:#d5ecdd;z-index:4}.job strong,.job span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.job strong{font-size:14px}.job span{font-size:12px}
 .notice{padding:10px;border-radius:8px;background:#e5f4eb;color:#175b37;margin:8px 0}.notice.error{background:#fdeaea;color:#922626}
 dialog{width:min(650px,95vw);max-height:92vh;border:1px solid #cbd8e5;border-radius:12px;padding:20px;color:#14233b;overflow:auto}dialog::backdrop{background:#14233b80}
 form{display:grid;gap:13px}label{display:grid;gap:6px;font-weight:700;font-size:13px}input,select,textarea{min-width:0;border:1px solid #bdccda;border-radius:7px;background:white;color:#14233b;padding:10px;font:15px Arial;min-height:38px}
 form input,form select,form textarea{width:100%}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.danger{color:#9e2525}.dialog-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:10px}.small{font-size:13px}
-@media(max-width:640px){header{padding:10px 12px}header img{width:150px}main{padding:14px 10px}.calendar{height:calc(100dvh - 210px)}.grid{grid-template-columns:1fr}dialog{padding:14px}.toolbar{gap:7px}}
+@media(max-width:640px){header{padding:10px 12px}header img{width:150px}main{padding:14px 10px}.calendar{height:calc(100dvh - 210px);--rail:112px;--day:220px}.machine-label{font-size:13px;padding:6px}.machine-label button{padding:3px 5px}.grid{grid-template-columns:1fr}dialog{padding:14px}}
 </style></head><body>
 <header><img src="logo.png?v=20261130" alt="KovoHladil"><a class="btn" href="objednavky.html">← Zpět</a></header>
 <main><h1>Plánování výroby</h1>
 <div class="toolbar"><div class="actions"><button id="today" type="button">Dnes</button><input id="jumpDate" type="date" aria-label="Přejít na datum"></div><button id="add" class="primary" type="button">＋ Naplánovat výrobu</button></div>
 <div id="notice" role="status" hidden></div>
 <div id="calendar" class="calendar" tabindex="0" aria-label="Průběžný kalendář výroby"><div id="board" class="calendar-inner"></div></div>
-<p class="muted small" style="margin-top:8px">Kliknutím do časové osy přidáte plán pro daný stroj. Existující plán otevřete kliknutím na jeho kartu.</p>
+<p class="muted small" style="margin-top:8px">Posouvejte kalendář doprava a doleva. Kliknutím do časové osy přidáte plán pro daný stroj, kliknutím na kartu jej upravíte.</p>
 </main>
 <dialog id="editor"><div class="dialog-head"><h2 id="editorTitle">Naplánovat výrobu</h2><button id="close" type="button">Zavřít</button></div>
 <form id="planForm">
@@ -109,52 +108,50 @@ async function reloadRange(){
   if(result){state={...result,plany:plans};renderBoard()}
  }catch(e){notice(e.message,true);throw e}finally{busy=false}
 }
+function dayWidth(){return parseFloat(getComputedStyle($("calendar")).getPropertyValue("--day"))||256}
 function renderBoard(){
  if(!state)return;
- const board=$("board"),cal=$("calendar"),top=cal.scrollTop,left=cal.scrollLeft;
+ const board=$("board"),cal=$("calendar"),top=cal.scrollTop,left=cal.scrollLeft,W=dayWidth();
  const days=[];for(let d=rangeStart;d<rangeEnd;d=shift(d,1))days.push(d);
- const machines=orderedMachines();board.replaceChildren();
- board.style.setProperty("--cols","90px repeat("+machines.length+",minmax(158px,1fr))");
- board.style.minWidth=(90+machines.length*158)+"px";
- const head=el("div",board,"","calendar-head");el("div",head,"Datum","head-date");
- for(const m of machines){const h=el("div",head,"","machine-head");el("span",h,m.nazev);const b=el("button",h,"＋");b.type="button";b.title="Naplánovat · "+m.nazev;b.onclick=()=>openEditor(null,m.kod,visibleStamp())}
- const body=el("div",board,"","calendar-body"),rail=el("div",body,"","date-rail");
- const base=dayMs(rangeStart),now=today();
- for(const d of days){const label=el("div",rail,"","day-label"+(d===now?" today":""));el("div",label,dateLabel(d).replace(/\s*\d{4}\s*$/,""));el("small",label,new Date(dayMs(d)).toLocaleDateString("cs-CZ",{weekday:"long",timeZone:"UTC"}))}
+ const machines=orderedMachines(),base=dayMs(rangeStart),now=today(),width=days.length*W;
+ board.replaceChildren();
+ const head=el("div",board,"","calendar-head");el("div",head,"Stroj","corner");
+ for(const d of days){
+  const cell=el("div",head,"","date-head"+(d===now?" today":""));
+  el("div",cell,dateLabel(d)+" · "+new Date(dayMs(d)).toLocaleDateString("cs-CZ",{weekday:"short",timeZone:"UTC"}));
+  const times=el("small",cell);for(const t of ["00:00","06:00","12:00","18:00"])el("span",times,t);
+ }
  for(const m of machines){
-  const track=el("div",body,"","machine-track"),daysLayer=el("div",track,"","track-days");
-  for(const d of days){const cell=el("div",daysLayer,"","track-day"+(d===now?" today":""));cell.title=m.nazev+" · "+dateLabel(d);
-   cell.onclick=e=>{const r=cell.getBoundingClientRect(),minutes=Math.min(1425,Math.max(0,Math.floor((e.clientY-r.top)/DAY*1440/15)*15));openEditor(null,m.kod,wallAdd(d+"T00:00",minutes))};
+  const row=el("div",board,"","machine-row"),label=el("div",row,"","machine-label");
+  el("span",label,m.nazev);const add=el("button",label,"＋");add.type="button";add.title="Naplánovat · "+m.nazev;add.onclick=()=>openEditor(null,m.kod,visibleStamp());
+  const track=el("div",row,"","machine-track");track.style.width=width+"px";
+  const layer=el("div",track,"","track-days");
+  for(const d of days){
+   const cell=el("div",layer,"","track-day"+(d===now?" today":""));cell.title=m.nazev+" · "+dateLabel(d);
+   cell.onclick=e=>{const r=cell.getBoundingClientRect(),minutes=Math.min(1425,Math.max(0,Math.floor((e.clientX-r.left)/W*1440/15)*15));openEditor(null,m.kod,wallAdd(d+"T00:00",minutes))};
   }
   const jobs=state.plany.filter(p=>p.stroj===m.kod).map(p=>{
-   const start=Math.max(0,(planMs(p.zacatek)-base)/60000*MIN),end=Math.min(days.length*DAY,(planMs(p.konec)-base)/60000*MIN);
-   return {p,start,end:Math.min(days.length*DAY,Math.max(end,start+36))};
-  }).filter(j=>Number.isFinite(j.start)&&j.start<days.length*DAY&&j.end>j.start).sort((a,b)=>a.start-b.start);
-  // Assign lanes to visually overlapping cards, including short jobs.
-  let group=[],ends=[],groupEnd=-1;
-  function paint(){
-   const count=ends.length;
-   for(const j of group){
-    const p=j.p,b=el("button",track,"","job");b.type="button";
-    b.style.top=j.start+"px";b.style.height=(j.end-j.start)+"px";b.style.left="calc("+j.lane*100/count+"% + 3px)";b.style.width="calc("+100/count+"% - 6px)";
-    b.title="Výkres "+p.vykres+" · "+(p.cislo_objednavky||"Objednávka")+" · "+stampLabel(p.zacatek)+" – "+stampLabel(p.konec);
-    el("strong",b,"Výkres "+p.vykres);el("span",b,(p.cislo_objednavky||"Objednávka")+" · "+p.mnozstvi.toLocaleString("cs-CZ")+" ks");
-    el("span",b,localStamp(p.zacatek).slice(11)+" – "+localStamp(p.konec).slice(11));b.onclick=()=>openEditor(p,m.kod);
-   }
-  }
+   const start=Math.max(0,(planMs(p.zacatek)-base)/86400000*W),end=Math.min(width,(planMs(p.konec)-base)/86400000*W);
+   return {p,start,end:Math.min(width,Math.max(end,start+82))};
+  }).filter(j=>Number.isFinite(j.start)&&j.start<width&&j.end>j.start).sort((a,b)=>a.start-b.start);
+  const ends=[];
   for(const j of jobs){
-   if(j.start>=groupEnd){paint();group=[];ends=[];groupEnd=-1}
-   let lane=ends.findIndex(e=>e<=j.start);if(lane<0)lane=ends.length;
-   ends[lane]=j.end;j.lane=lane;group.push(j);groupEnd=Math.max(groupEnd,j.end);
-  }paint();
+   let lane=ends.findIndex(e=>e<=j.start);if(lane<0)lane=ends.length;ends[lane]=j.end;
+   const p=j.p,box=el("button",track,"","job");box.type="button";
+   box.style.left=(j.start+2)+"px";box.style.width=Math.max(1,j.end-j.start-4)+"px";box.style.top=(8+lane*58)+"px";box.style.height="52px";
+   box.title="Výkres "+p.vykres+" · "+(p.cislo_objednavky||"Objednávka")+" · "+stampLabel(p.zacatek)+" – "+stampLabel(p.konec);
+   el("strong",box,"Výkres "+p.vykres);el("span",box,(p.cislo_objednavky||"Objednávka")+" · "+p.mnozstvi.toLocaleString("cs-CZ")+" ks");
+   box.onclick=()=>openEditor(p,m.kod);
+  }
+  track.style.height=Math.max(76,16+ends.length*58)+"px";
  }
  cal.scrollTop=top;cal.scrollLeft=left;
 }
 function visibleStamp(){
- const minutes=Math.floor(($("calendar").scrollTop/DAY*1440)/15)*15;
+ const minutes=Math.floor(($("calendar").scrollLeft/dayWidth()*1440)/15)*15;
  return wallAdd(rangeStart+"T00:00",Math.max(0,minutes));
 }
-function scrollToDay(day){const cal=$("calendar");cal.scrollTop=Math.max(0,(dayMs(day)-dayMs(rangeStart))/86400000*DAY)}
+function scrollToDay(day){const cal=$("calendar");cal.scrollLeft=Math.max(0,(dayMs(day)-dayMs(rangeStart))/86400000*dayWidth())}
 async function jump(day,refresh=false){
  await waitIdle();
  if(!day||!/^\d{4}-\d{2}-\d{2}$/.test(day))return;
@@ -165,19 +162,25 @@ async function jump(day,refresh=false){
 }
 async function extendRange(before){
  if(busy||!state)return;busy=true;
- const cal=$("calendar"),oldTop=cal.scrollTop;
+ const cal=$("calendar"),oldLeft=cal.scrollLeft,W=dayWidth();
  try{
   const a=before?shift(rangeStart,-CHUNK):rangeEnd,b=before?rangeStart:shift(rangeEnd,CHUNK);
   const data=await fetchRange(a,b);state.plany=mergePlans(state.plany,data.plany);
   if(before)rangeStart=a;else rangeEnd=b;
-  renderBoard();cal.scrollTop=oldTop+(before?CHUNK*DAY:0);
+  renderBoard();cal.scrollLeft=oldLeft+(before?CHUNK*W:0);
  }catch(e){notice(e.message,true)}finally{busy=false}
 }
 $("calendar").addEventListener("scroll",()=>{
  const c=$("calendar");if(busy||!state)return;
- if(c.scrollTop<400)extendRange(true);
- else if(c.scrollTop+c.clientHeight>c.scrollHeight-500)extendRange(false);
+ if(c.scrollLeft<400)extendRange(true);
+ else if(c.scrollLeft+c.clientWidth>c.scrollWidth-500)extendRange(false);
 },{passive:true});
+$("calendar").addEventListener("wheel",e=>{
+ const c=$("calendar");
+ if(!e.ctrlKey&&!e.shiftKey&&Math.abs(e.deltaY)>Math.abs(e.deltaX)&&c.scrollHeight<=c.clientHeight+1){
+  e.preventDefault();c.scrollLeft+=e.deltaY;
+ }
+},{passive:false});
 function selectedEntry(){return orderEntries().find(x=>x.key===$("order").value)}
 function refreshCalc(preferred=""){
  const entry=selectedEntry();let list=state.kalkulace;
