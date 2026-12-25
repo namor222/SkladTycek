@@ -47,6 +47,10 @@ table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:12px 9px
 <div class="panel"><div class="item-head"><h2 style="margin:0">Položky a dodávky</h2><button type="button" id="addItem">＋ Přidat položku</button></div>
 <p class="muted small">Pro různé termíny přidejte samostatné řádky stejného dílu.</p>
 <div id="items"></div><datalist id="drawings"></datalist>
+<div class="panel"><h2>Původní dokumenty</h2><p class="muted small">Přiložte původní PDF, fotografii nebo Excel. Dokumenty zůstanou uložené u objednávky včetně času přidání. Maximálně 20 MB na soubor.</p>
+<label>Vybrat dokumenty<input id="orderFiles" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.xls,.xlsx,.xlsm,.csv"></label>
+<div id="pendingFiles"></div><button type="button" id="attachNow" hidden>Přiložit k uložené objednávce</button>
+<div id="savedFiles"></div></div>
 <div class="actions"><button type="submit" class="primary" id="save">Uložit objednávku</button><button type="button" id="cancel">Zrušit úpravy</button><button type="button" id="historyBtn" hidden>Historie změn</button></div>
 <div id="history" hidden></div></div></form></section>
 <section id="listing" hidden><div class="panel"><div class="filters">
@@ -137,6 +141,7 @@ function openEditor(r=null){
  $("indefinite").checked=r?.typ==="ramcova"&&!r.platnost_do;frameworkVisibility();loadFramework(r?.ramcova_id||"");
  $("parent").value=r?.vazba||"";$("status").value=r?.stav||"nova";$("source").value=r?.zdroj||"";$("note").value=r?.poznamka||"";
  $("items").replaceChildren();for(const v of (r?.polozky?.length?r.polozky:[{}]))addItem(v);
+ pendingFiles=[];$("orderFiles").value="";renderPending();$("attachNow").hidden=!r;$("savedFiles").replaceChildren();if(r)loadAttachments(r.id);
  $("historyBtn").hidden=!r;$("history").hidden=true;$("history").replaceChildren();message("");window.scrollTo(0,0);
 }
 function payload(){return {id:record?.id??null,verze:record?.verze??null,zakaznik_kod:$("customer").value,cislo_objednavky:$("number").value.trim(),
@@ -148,7 +153,7 @@ async function saveOrder(e){
  e.preventDefault();if(busy)return;const p=payload();
  if(!p.polozky.length||p.polozky.some(v=>!v.vykres&&!v.vykres_zakaznika&&!v.nazev)){message("Každá položka musí mít výkres, zákaznickou položku nebo název.",true);return}
  busy=true;$("save").disabled=true;
- try{const saved=await secureCall("objednavky_ulozit",p);record=saved;dirty=false;$("historyBtn").hidden=false;$("title").textContent="Objednávka OBJ-"+String(saved.id).padStart(6,"0");message("Objednávka byla uložena do Supabase.");}
+ try{const saved=await secureCall("objednavky_ulozit",p);record=saved;dirty=false;$("attachNow").hidden=false;await uploadPending(saved.id);await loadAttachments(saved.id);$("historyBtn").hidden=false;$("title").textContent="Objednávka OBJ-"+String(saved.id).padStart(6,"0");message(pendingFiles.length?"Objednávka je uložená. Některé přílohy čekají na opakování.":"Objednávka byla uložena do Supabase.",pendingFiles.length>0);}
  catch(e){message(e.message,true)}finally{busy=false;$("save").disabled=false}
 }
 function showList(){record=null;dirty=false;$("editor").hidden=true;$("listing").hidden=false;$("title").textContent="Seznam objednávek";$("subtitle").textContent="Vyhledejte objednávku podle zákazníka, roku nebo čísla.";message("");offset=0;loadList()}
@@ -172,6 +177,51 @@ async function loadList(){
  }catch(e){if(ticket===listSeq){$("list").textContent=e.message;message(e.message,true)}}
 }
 let listSeq=0;
+let pendingFiles=[];
+function renderPending(){
+ const host=$("pendingFiles");host.replaceChildren();
+ for(const f of pendingFiles){const row=element("div",host,f.name+" · "+Math.ceil(f.size/1024)+" kB","muted small");}
+}
+$("orderFiles").onchange=()=>{
+ for(const f of $("orderFiles").files){
+  if(f.size<1||f.size>20971520||! /\.(pdf|jpe?g|png|webp|xls|xlsx|xlsm|csv)$/i.test(f.name)){message("Nepodporovaný soubor nebo velikost nad 20 MB: "+f.name,true);continue}
+  if(!pendingFiles.some(x=>x.name===f.name&&x.size===f.size&&x.lastModified===f.lastModified))pendingFiles.push(f);
+ }
+ $("orderFiles").value="";renderPending();mark();
+};
+async function loadAttachments(id){
+ const host=$("savedFiles");host.textContent="Načítám dokumenty…";
+ try{
+  const files=await secureCall("objednavky_prilohy",{id});if(record?.id!==id)return;
+  host.replaceChildren();if(!files.length){element("p",host,"Zatím bez uložených dokumentů.","muted small");return}
+  element("h3",host,"Uložené dokumenty a historie příloh");
+  for(const f of files){
+   const row=element("div",host,"","actions");element("span",row,f.nazev+" · "+new Date(f.pridano_at).toLocaleString("cs-CZ"),"muted");
+   const b=element("button",row,"Stáhnout");b.type="button";b.onclick=async()=>{b.disabled=true;try{
+    const r=await secureCall("objednavky_priloha_url",{id,priloha_id:f.id});const a=document.createElement("a");a.href=r.url;a.download=f.nazev;a.target="_blank";a.rel="noopener";a.click();
+   }catch(e){message(e.message,true)}finally{b.disabled=false}};
+  }
+ }catch(e){host.textContent=e.message}
+}
+async function uploadPending(id){
+ const failed=[];
+ for(const f of pendingFiles){
+  try{
+   const meta={id,nazev:f.name,velikost:f.size};
+   const u=await secureCall("objednavky_nahrat_url",meta);
+   const {error}=await supabaseClient.storage.from("objednavky-prilohy").uploadToSignedUrl(u.path,u.token,f,{contentType:u.mime});
+   if(error)throw error;
+   await secureCall("objednavky_priloha_ulozit",{...meta,cesta:u.path});
+  }catch(e){failed.push(f);message("Přílohu "+f.name+" se nepodařilo uložit: "+e.message,true)}
+ }
+ pendingFiles=failed;renderPending();
+}
+$("attachNow").onclick=async()=>{
+ if(!record||!pendingFiles.length||busy)return;
+ busy=true;$("attachNow").disabled=true;
+ try{await uploadPending(record.id);await loadAttachments(record.id);message(pendingFiles.length?"Některé přílohy čekají na opakování.":"Dokumenty byly přiloženy.",pendingFiles.length>0)}
+ finally{busy=false;$("attachNow").disabled=false}
+};
 $("orderForm").addEventListener("input",mark);$("orderForm").onsubmit=saveOrder;
 $("addItem").onclick=()=>{addItem();mark()};
 $("cancel").onclick=()=>{if(dirty&&!confirm("Zahodit neuložené změny?"))return;showList()};
