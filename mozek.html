@@ -1,50 +1,18 @@
 <!doctype html>
-<html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mozek | KovoHladil</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mozek</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-*{box-sizing:border-box}[hidden]{display:none!important}
-:root{color-scheme:dark;--bg:#060b17;--panel:#0c1628;--line:#223a54;--text:#e2f2ff;--muted:#89a4c0;--cyan:#51e6ff;--violet:#a187ff}
-body{display:none;margin:0;background:radial-gradient(ellipse at 38% 25%,#122943 0%,#080f20 42%,#060b17 78%);color:var(--text);font:15px Arial,Helvetica,sans-serif;min-height:100vh}
-header{height:66px;padding:10px 24px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);background:#081222dd}
-.brand{font-weight:800;letter-spacing:.13em;font-size:13px;color:var(--cyan)}button,a.btn{border:1px solid #34516e;background:#11243a;color:var(--text);border-radius:8px;padding:9px 14px;font:700 13px Arial;text-decoration:none;cursor:pointer;min-height:38px;display:inline-flex;align-items:center;justify-content:center}
-button:hover,a.btn:hover{background:#1b3651;border-color:#51b8db}button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
-main{max-width:1600px;margin:auto;padding:24px}
-h1{font-size:clamp(30px,5vw,52px);letter-spacing:-.05em;margin:0 0 4px}p{margin:0;line-height:1.5}.muted{color:var(--muted)}
-.top{display:flex;align-items:end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:18px}
-.metrics,.controls{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
-.metric{border:1px solid var(--line);border-radius:10px;padding:10px 15px;background:#0d192b;min-width:100px}
-.metric strong{display:block;color:var(--cyan);font-size:24px;font-variant-numeric:tabular-nums}.metric span{color:var(--muted);font-size:12px}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
-.stage,.side{border:1px solid var(--line);border-radius:15px;background:#081222c9;overflow:hidden}
-.stage{position:relative;min-width:0;background:radial-gradient(ellipse at center,#102c45 0%,#081323 55%,#060d1b 100%)}
-.stagebar{display:flex;align-items:center;justify-content:space-between;padding:12px 15px;gap:10px;border-bottom:1px solid var(--line);flex-wrap:wrap}
-.live{display:flex;align-items:center;gap:8px;color:#8ff6df;font-size:12px;font-weight:700;letter-spacing:.1em}
-.live:before{content:"";width:8px;height:8px;background:#5df3c5;border-radius:50%;box-shadow:0 0 12px #5df3c5}
-canvas{display:block;width:100%;height:clamp(390px,58vh,760px);touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
-.stagefoot{border-top:1px solid var(--line);padding:11px 15px;color:var(--muted);font-size:12px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.side{padding:15px;display:grid;gap:14px}.side h2{margin:0;font-size:17px}
-input{width:100%;border:1px solid var(--line);background:#071221;color:var(--text);border-radius:8px;padding:10px;font:14px Arial}
-#tableList{display:grid;gap:4px;max-height:42vh;overflow:auto;scrollbar-color:#34516e transparent}
-.tableButton{display:block;text-align:left;overflow-wrap:anywhere;justify-content:flex-start;min-height:32px;padding:7px 9px;border:1px solid transparent;background:transparent;color:var(--muted);font-size:12px;font-weight:500}
-.tableButton.active{background:#173449;color:var(--cyan);border-color:#28708b}
-#details{border-top:1px solid var(--line);padding-top:12px;overflow-wrap:anywhere;font-size:13px;display:grid;gap:7px}
-#details strong{color:var(--cyan)}.col{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:12px}.col span:first-child{color:var(--text)}
-#error{color:#ffb5b5;padding:12px;border:1px solid #713947;border-radius:8px;background:#291525;margin-bottom:12px}
-@media(max-width:850px){.layout{grid-template-columns:1fr}.side{grid-template-columns:1fr}#tableList{max-height:210px}main{padding:14px}header{padding:10px 14px}canvas{height:clamp(330px,52vh,520px)}}
-@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#fff}
+body{display:none;font:15px Arial,Helvetica,sans-serif}
+#brain{display:block;width:100vw;height:100dvh;touch-action:none;cursor:grab}
+#brain:active{cursor:grabbing}
+.back{position:fixed;top:max(18px,env(safe-area-inset-top));right:max(18px,env(safe-area-inset-right));z-index:2;border:1px solid #d5d9de;border-radius:10px;background:#fff;color:#222a35;text-decoration:none;padding:11px 17px;font-weight:600;box-shadow:0 2px 8px #0000000b}
+.back:hover{background:#f5f5f5}.back:focus-visible{outline:2px solid #545b66;outline-offset:3px}
+#error{position:fixed;bottom:15px;left:15px;right:15px;text-align:center;color:#8b2535}
 </style></head><body>
-<header><span class="brand">KOVOHLADIL / MOZEK</span><a class="btn" href="index.html">← Menu</a></header>
-<main>
-<div class="top"><div><h1>Mozek</h1><p class="muted">Živá vizualizace struktury Supabase</p></div>
-<div class="metrics"><div class="metric"><strong id="tableCount">—</strong><span>Tabulky</span></div><div class="metric"><strong id="linkCount">—</strong><span>Vazby</span></div></div></div>
+<a class="back" href="index.html">← Zpět</a>
+<canvas id="brain" aria-label="Interaktivní animace mozku"></canvas>
 <div id="error" role="alert" hidden></div>
-<div class="layout"><section class="stage">
-<div class="stagebar"><span class="live" id="live">MAPA TABULEK</span><div class="controls"><button id="pause">Pozastavit</button><button id="reset">Pohled 3D</button><button id="refresh">Obnovit</button></div></div>
-<canvas id="brain" aria-label="Interaktivní prostorová mapa tabulek Supabase"></canvas>
-<div class="stagefoot"><span>Tažením otáčíte · kolečkem přiblížíte · kliknutím vyberete tabulku</span><span id="updated">Načítám…</span></div>
-</section>
-<aside class="side"><h2>Tabulky</h2><input id="search" type="search" placeholder="Hledat tabulku" aria-label="Hledat tabulku"><div id="tableList"></div><div id="details"><p class="muted">Vyberte tabulku v mapě.</p></div></aside></div>
-</main>
 <script>
 const SUPABASE_URL="https://gmawlmsizglrnjmjegmx.supabase.co";
 const SUPABASE_KEY="sb_publishable_vR83XyBMZWGM5r7pf8GizA_AWRmgM9i";
@@ -55,13 +23,14 @@ function b64url(buffer){let s="";for(const b of new Uint8Array(buffer))s+=String
 async function approveBrowser(){const{pair,key}=await browserKey();const{data:challenge,error}=await supabaseClient.functions.invoke("schvalovani-prohlizecu",{body:{akce:"vyzva",verejny_klic:key}});if(error||!challenge?.vyzva||!challenge?.vyzva_id)throw new Error("Nepodařilo se ověřit schválený prohlížeč.");const sig=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},pair.privateKey,new TextEncoder().encode(challenge.vyzva));const{data:result,error:verifyError}=await supabaseClient.functions.invoke("schvalovani-prohlizecu",{body:{akce:"overit",verejny_klic:key,vyzva_id:challenge.vyzva_id,podpis:b64url(sig)}});if(verifyError||result?.overeno!==true)throw new Error("Prohlížeč není schválený.")}
 async function secureCall(action,parameters=null){const{pair,key}=await browserKey();const{data:challenge,error:challengeError}=await supabaseClient.functions.invoke("schvalovani-prohlizecu",{body:{akce:"vyzva",verejny_klic:key}});if(challengeError||!challenge?.vyzva||!challenge?.vyzva_id)throw new Error("Ověření požadavku se nezdařilo.");const command={akce:action,metoda:"POST",cesta:"/functions/v1/vykresy-bezpecne",parametry:parameters};const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(command)));const hash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");const sig=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},pair.privateKey,new TextEncoder().encode(challenge.vyzva+":vykresy-bezpecne:v2:"+hash));const{data,error}=await supabaseClient.functions.invoke("vykresy-bezpecne",{body:{...command,verejny_klic:key,vyzva_id:challenge.vyzva_id,podpis:b64url(sig)}});if(error||data?.overeno!==true){let msg=data?.chyba;try{msg=(await error.context.json()).chyba}catch{}throw new Error(msg||"Požadavek na kalkulaci selhal.")}return data.data}
 
+
 const $=id=>document.getElementById(id);
 
 
 let tables=[],links=[],nodes=[],points=[],edges=[],selected="",hover="",query="",playing=!matchMedia("(prefers-reduced-motion: reduce)").matches;
 let yaw=.18,pitch=-.12,roll=-.09,zoom=1,lastInteraction=0,frame=0,lastTime=0,lastDraw=0,loading=false;
 const canvas=$("brain"),ctx=canvas.getContext("2d");let width=0,height=0,ratio=1,screenNodes=[];
-const colors=["#54e5ff","#a98bff","#42edb8","#ffb65c","#6b9dff"];
+const colors=["#7146b2","#b34280","#087f72","#b36723","#584d9b"];
 function category(s){if(/^(kalk|vykres)/i.test(s))return 0;if(/^(sklad|exped|material)/i.test(s))return 2;if(/^(objed|evidence)/i.test(s))return 3;if(/^(plan|vyrob|techn|postup)/i.test(s))return 1;return 4}
 function hash(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
 function shape(x,y,z){
@@ -73,18 +42,7 @@ function surface(i,n,phase=0){
  const y=1-2*(i+.5)/n,r=Math.sqrt(Math.max(0,1-y*y)),a=i*2.399963229728653+phase;
  return shape(r*Math.cos(a),y,r*Math.sin(a));
 }
-function drawFolds(){
- for(const side of [-1,1])for(let band=0;band<11;band++){
-  ctx.beginPath();let started=false;
-  for(let j=0;j<=90;j++){
-   const x=-.94+1.88*j/90,limit=Math.sqrt(Math.max(0,1-x*x));
-   const y=limit*(-.88+band*.176+.09*Math.sin(x*13+band*2.1)+.035*Math.sin(x*27-band));
-   const z=side*Math.sqrt(Math.max(0,1-x*x-y*y)),p=project(shape(x,y,z));
-   if(!started){ctx.moveTo(p[0],p[1]);started=true}else ctx.lineTo(p[0],p[1]);
-  }
-  ctx.strokeStyle=side>0?"#49bce8":"#277397";ctx.globalAlpha=side>0?.19:.08;ctx.lineWidth=1.2;ctx.stroke();
- }ctx.globalAlpha=1;
-}
+
 function build(){
  points=Array.from({length:2800},(_,i)=>surface(i,2800,.3));
  const sorted=[...tables].sort((a,b)=>category(a.nazev)-category(b.nazev)||hash(a.nazev)-hash(b.nazev));
@@ -100,90 +58,66 @@ function project(p){
  return [width/2+e*scale*persp,height/2+f*scale*persp,d];
 }
 function dot(x,y,r,color,alpha=1){ctx.globalAlpha=alpha;ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1}
+
+function drawFolds(){
+ for(const side of [-1,1])for(let band=0;band<11;band++){
+  ctx.beginPath();let started=false;
+  for(let j=0;j<=90;j++){
+   const x=-.94+1.88*j/90,limit=Math.sqrt(Math.max(0,1-x*x));
+   const y=limit*(-.88+band*.176+.09*Math.sin(x*13+band*2.1)+.035*Math.sin(x*27-band));
+   const z=side*Math.sqrt(Math.max(0,1-x*x-y*y)),p=project(shape(x,y,z));
+   if(!started){ctx.moveTo(p[0],p[1]);started=true}else ctx.lineTo(p[0],p[1]);
+  }
+  ctx.strokeStyle=side>0?"#6952a3":"#8068a8";ctx.globalAlpha=side>0?.36:.12;ctx.lineWidth=1.5;ctx.stroke();
+ }ctx.globalAlpha=1;
+}
 function draw(){
  if(!width||!height)return;ctx.clearRect(0,0,width,height);
- const grid=32;ctx.strokeStyle="#17344a";ctx.lineWidth=.6;ctx.globalAlpha=.6;ctx.beginPath();
- for(let x=0;x<width;x+=grid){ctx.moveTo(x,0);ctx.lineTo(x,height)}
- for(let y=0;y<height;y+=grid){ctx.moveTo(0,y);ctx.lineTo(width,y)}ctx.stroke();ctx.globalAlpha=1;
  const glow=ctx.createRadialGradient(width*.5,height*.5,0,width*.5,height*.5,Math.min(width,height)*.58);
- glow.addColorStop(0,"#15527855");glow.addColorStop(1,"#08122200");ctx.fillStyle=glow;ctx.fillRect(0,0,width,height);
- for(const p of points){const [x,y,z]=project(p);dot(x,y,z>0?1.05:.75,z>0?"#3da8d0":"#235a87",z>0?.55:.23)}
+ glow.addColorStop(0,"#eee9f9");glow.addColorStop(1,"#ffffff00");ctx.fillStyle=glow;ctx.fillRect(0,0,width,height);
+ for(const p of points){const [x,y,z]=project(p);dot(x,y,z>0?1.25:.9,z>0?"#7657ac":"#9d87bd",z>0?.68:.27)}
  drawFolds();
  screenNodes=nodes.map(n=>({n,p:project(n.pos)}));
  const projected=new Map(screenNodes.map(v=>[v.n.name,v.p]));
  for(let i=0;i<edges.length;i++){
-  const [a,b]=edges[i],u=projected.get(a.name),v=projected.get(b.name),active=a.name===selected||b.name===selected;
-  ctx.strokeStyle=active?"#6bf1ff":"#397da8";ctx.globalAlpha=active?.9:.36;ctx.lineWidth=active?1.8:1;
+  const [a,b]=edges[i],u=projected.get(a.name),v=projected.get(b.name);
+  ctx.strokeStyle="#7653a7";ctx.globalAlpha=.32;ctx.lineWidth=1;
   ctx.beginPath();ctx.moveTo(u[0],u[1]);ctx.lineTo(v[0],v[1]);ctx.stroke();ctx.globalAlpha=1;
-  const t=(frame*.00035+ i*.173)%1;dot(u[0]+(v[0]-u[0])*t,u[1]+(v[1]-u[1])*t,active?2.7:1.7,active?"#b6fbff":"#51d9ff",.85);
+  const t=(frame*.00035+i*.173)%1;
+  dot(u[0]+(v[0]-u[0])*t,u[1]+(v[1]-u[1])*t,2.4,"#9f3c83",.95);
  }
  screenNodes.sort((a,b)=>a.p[2]-b.p[2]);
- for(const {n,p} of screenNodes){
-  const active=n.name===selected||n.name===hover,match=!query||n.name.toLowerCase().includes(query);
-  ctx.shadowColor=n.color;ctx.shadowBlur=active?19:8;dot(p[0],p[1],active?5.8:3.3,n.color,match?1:.18);ctx.shadowBlur=0;
- }
- const label=hover||selected,entry=screenNodes.find(x=>x.n.name===label);
- if(entry){
-  ctx.font="bold 12px Arial";const str=label.length>36?label.slice(0,35)+"…":label;
-  const w=Math.min(width-12,ctx.measureText(str).width+18),x=Math.max(6,Math.min(width-w-6,entry.p[0]+10)),y=Math.max(20,Math.min(height-8,entry.p[1]-10));
-  ctx.fillStyle="#071526ed";ctx.fillRect(x,y-18,w,23);ctx.strokeStyle="#3b7796";ctx.strokeRect(x,y-18,w,23);ctx.fillStyle="#b9f4ff";ctx.fillText(str,x+8,y-2,w-14);
- }
+ for(const {n,p} of screenNodes){ctx.shadowColor=n.color;ctx.shadowBlur=9;dot(p[0],p[1],3.7,n.color,1);ctx.shadowBlur=0}
 }
 function tick(time){
  const dt=lastTime?Math.min(time-lastTime,50):16;lastTime=time;
  if(!document.hidden&&playing){frame+=dt;if(!drag&&Date.now()-lastInteraction>3500)yaw+=dt*.00007;if(time-lastDraw>32){draw();lastDraw=time}}
  requestAnimationFrame(tick);
 }
-function pick(x,y){let best="",dist=15;for(const v of screenNodes){const d=Math.hypot(v.p[0]-x,v.p[1]-y);if(d<dist){dist=d;best=v.n.name}}return best}
-function select(name){
- selected=name;renderList();const d=$("details");d.replaceChildren();
- const t=tables.find(x=>x.nazev===name);if(!t){d.textContent="Vyberte tabulku v mapě.";draw();return}
- const title=document.createElement("strong");title.textContent=t.nazev;d.append(title);
- const info=document.createElement("p");info.className="muted";info.textContent=t.sloupce.length+" sloupců · "+links.filter(l=>l.od===name||l.do===name).length+" vazeb";d.append(info);
- for(const c of t.sloupce){const row=document.createElement("div");row.className="col";const a=document.createElement("span"),b=document.createElement("span");a.textContent=c.nazev;b.textContent=c.typ;row.append(a,b);d.append(row)}
- draw();
-}
-function renderList(){
- const host=$("tableList");host.replaceChildren();
- for(const t of tables.filter(t=>t.nazev.toLowerCase().includes(query))){
-  const b=document.createElement("button");b.type="button";b.className="tableButton"+(selected===t.nazev?" active":"");b.textContent=t.nazev;b.onclick=()=>select(t.nazev);host.append(b);
- }
-}
+
 let drag=null;
-canvas.addEventListener("pointerdown",e=>{drag={id:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY};canvas.setPointerCapture(e.pointerId);lastInteraction=Date.now()});
+const pointers=new Map();
+function distance(){const [a,b]=[...pointers.values()];return b?Math.hypot(a.x-b.x,a.y-b.y):0}
+canvas.addEventListener("pointerdown",e=>{pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});canvas.setPointerCapture(e.pointerId);lastInteraction=Date.now()});
 canvas.addEventListener("pointermove",e=>{
- const r=canvas.getBoundingClientRect();
- if(drag&&drag.id===e.pointerId){yaw+=(e.clientX-drag.x)*.008;pitch+=(e.clientY-drag.y)*.008;drag.x=e.clientX;drag.y=e.clientY;lastInteraction=Date.now();draw()}
- else {hover=pick(e.clientX-r.left,e.clientY-r.top);if(!playing)draw()}
+ const p=pointers.get(e.pointerId);if(!p)return;
+ const before=distance(),dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+ if(pointers.size>1){const after=distance();if(before&&after)zoom=Math.max(.55,Math.min(3,zoom*after/before))}
+ else{yaw+=dx*.008;pitch+=dy*.008}
+ lastInteraction=Date.now();draw();
 });
-canvas.addEventListener("pointerup",e=>{if(!drag)return;const r=canvas.getBoundingClientRect();if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<6){const n=pick(e.clientX-r.left,e.clientY-r.top);if(n)select(n)}drag=null;lastInteraction=Date.now()});
-canvas.addEventListener("pointercancel",()=>{drag=null});
-canvas.addEventListener("pointerleave",()=>{hover="";if(!playing)draw()});
-canvas.addEventListener("wheel",e=>{e.preventDefault();zoom=Math.max(.65,Math.min(2.4,zoom*Math.exp(-e.deltaY*.001)));lastInteraction=Date.now();draw()},{passive:false});
-$("search").oninput=()=>{query=$("search").value.trim().toLowerCase();renderList();draw()};
-function pauseLabel(){$("pause").textContent=playing?"Pozastavit":"Spustit"}
-$("pause").onclick=()=>{playing=!playing;pauseLabel();draw()};
-$("reset").onclick=()=>{yaw=.18;pitch=-.12;roll=-.09;zoom=1;lastInteraction=Date.now();draw()};
-async function loadMap(){
- if(loading)return;loading=true;$("refresh").disabled=true;$("error").hidden=true;
- try{
-  const data=await secureCall("mozek_data");tables=data.tabulky;links=data.vazby;build();
-  $("tableCount").textContent=tables.length;$("linkCount").textContent=links.length;
-  $("updated").textContent="Načteno "+new Date(data.nacteno_at).toLocaleTimeString("cs-CZ",{timeZone:"Europe/Prague"});
-  select(tables.some(t=>t.nazev===selected)?selected:"");renderList();draw();
- }catch(e){$("error").textContent=e.message||"Mapu nelze načíst.";$("error").hidden=false}
- finally{loading=false;$("refresh").disabled=false}
-}
-$("refresh").onclick=loadMap;
-supabaseClient.auth.onAuthStateChange(e=>{if(e==="SIGNED_OUT")location.replace("login.html")});
+function release(e){pointers.delete(e.pointerId);lastInteraction=Date.now()}
+canvas.addEventListener("pointerup",release);canvas.addEventListener("pointercancel",release);canvas.addEventListener("lostpointercapture",release);
+canvas.addEventListener("wheel",e=>{e.preventDefault();zoom=Math.max(.55,Math.min(3,zoom*Math.exp(-e.deltaY*.001)));lastInteraction=Date.now();draw()},{passive:false});
 async function start(){
  try{
   const {data:s,error}=await supabaseClient.auth.getSession();if(error||!s.session){location.replace("login.html");return}
   const {data:u,error:ue}=await supabaseClient.auth.getUser();if(ue||u.user?.id!==s.session.user.id){location.replace("login.html");return}
   await approveBrowser();const {data:p,error:pe}=await supabaseClient.from("uzivatele").select("role").eq("user_id",u.user.id).maybeSingle();
   if(pe||p?.role!=="vedeni"){location.replace("index.html");return}
-  document.body.style.display="block";pauseLabel();new ResizeObserver(resize).observe(canvas);resize();requestAnimationFrame(tick);await loadMap();
- }catch(e){document.body.style.display="block";$("error").textContent=e.message;$("error").hidden=false}
+  document.body.style.display="block";new ResizeObserver(resize).observe(canvas);resize();requestAnimationFrame(tick);
+  const data=await secureCall("mozek_data");tables=data.tabulky;links=data.vazby;build();draw();
+ }catch(e){document.body.style.display="block";$("error").textContent=e.message||"Animaci nelze načíst."; $("error").hidden=false}
 }
 start();
 </script></body></html>
