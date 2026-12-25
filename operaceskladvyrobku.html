@@ -26,6 +26,8 @@
 th{text-align:left;background:#eaf1f7;color:#52667c;font-size:11px;font-weight:850;padding:11px 12px;border-bottom:1px solid var(--line)}
 td{padding:12px;border-bottom:1px solid #e8edf2}tbody tr:last-child td{border-bottom:0}.qty{font-weight:850;color:var(--green);white-space:nowrap}
 @media(max-width:720px){.page{padding:16px 12px 32px}.header{align-items:flex-start}.btn{min-height:40px;padding:0 12px;font-size:13px}.panel{padding:17px 14px}.item-top{display:block}.pending{font-size:18px;margin-top:8px}.item-form{grid-template-columns:1fr}.item-form .field-note{grid-column:auto}.item-form .btn{width:100%;grid-column:auto;grid-row:auto}}
+#directForm{grid-template-columns:repeat(3,minmax(0,1fr)) auto}
+@media(max-width:700px){#directForm{grid-template-columns:1fr}}
 </style></head>
 <body><main class="page">
 <header class="header"><div class="brand"><h1>Kontrola</h1></div><a class="btn" href="Skladvýrobkůoperace.html">← Menu</a></header>
@@ -114,7 +116,7 @@ async function refreshControl(){
    if(!Array.isArray(next?.fronta)||!Array.isArray(next?.behy)||controlDirty||document.querySelector("form button[type=submit]:disabled"))return;
    const controlRows=state=>(state.fronta||[]).filter(x=>x.operace==="kontrola"&&Number(x.cekajici_ks)>0);
    const changed=JSON.stringify(controlRows(dataState))!==JSON.stringify(controlRows(next));
-   dataState={...dataState,fronta:next.fronta,behy:next.behy};
+   dataState={...dataState,fronta:next.fronta,behy:next.behy,zahajitelne:next.zahajitelne};renderDirectStart();
    if(changed)renderQueue();
  }catch(error){console.warn("Obnovení kontroly se nezdařilo:",error)}
  finally{refreshing=false}
