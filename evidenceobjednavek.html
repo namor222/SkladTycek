@@ -21,6 +21,13 @@ table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:12px 9px
 [hidden]{display:none!important}
 @media(max-width:720px){main{padding:18px 10px 40px}header{padding:10px 12px}.panel{padding:14px}.grid{grid-template-columns:1fr 1fr}.filters>*{min-width:100%}table,tbody,tr,td{display:block}thead{display:none}tbody tr{border:1px solid #d5dfe9;border-radius:9px;margin:9px 0;padding:8px}td{border:0;padding:4px 7px}td:before{content:attr(data-label) " ";font-weight:bold;color:#53677b}.actions>*{flex:1}}
 @media(max-width:460px){.grid{grid-template-columns:1fr}}
+
+#documentPreview{width:min(1100px,96vw);height:min(850px,90vh);max-width:96vw;border:1px solid #c9d6e3;border-radius:12px;padding:14px;color:#17283e;background:white}
+#documentPreview::backdrop{background:#17283e88}
+#previewBody{height:calc(100% - 60px);margin-top:10px;overflow:auto}
+#previewBody iframe{width:100%;height:100%;border:0}
+#previewBody img{display:block;max-width:100%;max-height:100%;object-fit:contain;margin:auto}
+.previewHead{display:flex;align-items:center;justify-content:space-between;gap:12px}
 </style></head><body>
 <header><img class="logo" src="logo.png?v=20261130" alt="KovoHladil"><nav><a id="back" class="btn" href="objednávky.html">← Zpět</a></nav></header>
 <main><h1 id="title">Evidence objednávek</h1><p class="muted" id="subtitle"></p>
@@ -60,7 +67,7 @@ table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:12px 9px
 <section id="listing" hidden>
 <div class="panel"><div id="list"></div><div class="actions" style="margin-top:14px"><button id="prev">← Předchozí</button><span id="pageInfo" class="muted"></span><button id="next">Další →</button></div></div></section>
 <section id="orderDetail" hidden><div class="actions" style="margin-top:14px"><button type="button" id="backToList">← Zpět na seznam</button></div><div id="detailContent"></div></section>
-</main><script>
+</main><dialog id="documentPreview"><div class="previewHead"><strong id="previewName"></strong><button type="button" id="closePreview">Zavřít</button></div><div id="previewBody"></div></dialog><script>
 const SUPABASE_URL="https://gmawlmsizglrnjmjegmx.supabase.co";
 const SUPABASE_KEY="sb_publishable_vR83XyBMZWGM5r7pf8GizA_AWRmgM9i";
 const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
@@ -179,6 +186,36 @@ async function loadList(){
 }
 let listSeq=0;
 
+let previewSeq=0;
+$("closePreview").onclick=()=>$("documentPreview").close();
+$("documentPreview").onclose=()=>{previewSeq++;$("previewBody").replaceChildren()};
+async function openDocument(id,file){
+ const seq=++previewSeq,dialog=$("documentPreview"),body=$("previewBody");
+ $("previewName").textContent=file.nazev;body.textContent="Načítám dokument…";dialog.showModal();
+ try{
+  const v=await secureCall("objednavky_priloha_url",{id,priloha_id:file.id,stahnout:false});
+  if(seq!==previewSeq)return;
+  const ext=file.nazev.split(".").pop().toLowerCase();body.replaceChildren();
+  if(["jpg","jpeg","png","webp"].includes(ext)){
+   const img=element("img",body);img.alt=file.nazev;img.src=v.url;img.onerror=()=>{body.textContent="Obrázek nelze zobrazit."};return;
+  }
+  if(ext==="pdf"){
+   const frame=element("iframe",body);frame.title=file.nazev;frame.src=v.url;return;
+  }
+  if(["xls","xlsx","xlsm","csv"].includes(ext)){
+   body.textContent="Načítám tabulku…";
+   const response=await fetch(v.url);if(!response.ok)throw Error("Soubor nelze načíst.");
+   const bytes=await response.arrayBuffer();if(seq!==previewSeq)return;
+   const frame=document.createElement("iframe");frame.title="Náhled tabulky";frame.setAttribute("sandbox","allow-scripts");
+   frame.srcdoc="\u003c!doctype html>\u003cmeta charset=\"utf-8\">\u003cmeta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline' https://cdn.sheetjs.com; style-src 'unsafe-inline'\">\u003cstyle>body{font:14px Arial;color:#17283e}table{border-collapse:collapse;margin-top:12px}td{border:1px solid #c9d6e3;padding:6px;white-space:pre-wrap}select{padding:8px}\u003c/style>\u003cdiv id=\"sheets\">Načítám tabulku…\u003c/div>\u003cscript src=\"https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js\">\u003c/script>\u003cscript>\nwindow.onmessage=e=>{\n if(e.source!==parent||e.data?.type!==\"workbook\")return;\n const root=document.getElementById(\"sheets\");root.replaceChildren();\n try{\n  if(!window.XLSX)throw Error(\"Knihovnu pro náhled tabulky nelze načíst.\");\n  const wb=XLSX.read(e.data.bytes,{type:\"array\",cellFormula:false,cellHTML:false});\n  const select=document.createElement(\"select\"),out=document.createElement(\"div\");root.append(select,out);\n  for(const name of wb.SheetNames){const o=document.createElement(\"option\");o.textContent=name;select.append(o)}\n  function render(){\n   out.replaceChildren();\n   const sheet=wb.Sheets[select.value],range=XLSX.utils.decode_range(sheet[\"!ref\"]||\"A1\");\n   const truncated=range.e.r-range.s.r>=200||range.e.c-range.s.c>=30;\n   range.e.r=Math.min(range.e.r,range.s.r+199);range.e.c=Math.min(range.e.c,range.s.c+29);\n   const rows=XLSX.utils.sheet_to_json(sheet,{header:1,range,raw:false,defval:\"\",blankrows:true});\n   const table=document.createElement(\"table\");\n   for(const row of rows){const tr=document.createElement(\"tr\");for(const value of row){const td=document.createElement(\"td\");td.textContent=String(value??\"\");tr.append(td)}table.append(tr)}\n   out.append(table);\n   if(truncated){const p=document.createElement(\"p\");p.textContent=\"Náhled zobrazuje nejvýše 200 řádků a 30 sloupců.\";out.append(p)}\n  }\n  select.onchange=render;render();\n }catch(err){root.textContent=err.message||\"Náhled nelze zobrazit.\"}\n};\u003c/script>";
+   frame.onload=()=>{if(seq===previewSeq)frame.contentWindow.postMessage({type:"workbook",bytes},"*",[bytes])};
+   body.replaceChildren(frame);return;
+  }
+  body.textContent="Pro tento typ souboru není náhled dostupný.";
+ }catch(e){if(seq===previewSeq)body.textContent=e.message||"Dokument nelze otevřít."}
+}
+
+
 let detailSeq=0;
 function showDetail(r){
  const ticket=++detailSeq;
@@ -207,9 +244,13 @@ function showDetail(r){
   if(ticket!==detailSeq)return;docList.replaceChildren();
   if(!files.length){docList.textContent="Bez uložených dokumentů.";return}
   for(const f of files){const row=element("div",docList,"","actions");element("span",row,f.nazev);
-   const btn=element("button",row,"Otevřít");btn.type="button";btn.onclick=async()=>{btn.disabled=true;try{
-    const v=await secureCall("objednavky_priloha_url",{id:r.id,priloha_id:f.id});const link=document.createElement("a");link.href=v.url;link.target="_blank";link.rel="noopener";link.click();
-   }catch(e){message(e.message,true)}finally{btn.disabled=false}};
+   const btn=element("button",row,"Otevřít");btn.type="button";btn.onclick=()=>openDocument(r.id,f);
+   const download=element("button",row,"Stáhnout");download.type="button";download.onclick=async()=>{
+    download.disabled=true;try{
+     const v=await secureCall("objednavky_priloha_url",{id:r.id,priloha_id:f.id,stahnout:true});
+     const link=document.createElement("a");link.href=v.url;link.download=f.nazev;link.rel="noopener";link.click();
+    }catch(e){message(e.message,true)}finally{download.disabled=false}
+   };
   }
  }).catch(e=>{if(ticket===detailSeq)docList.textContent=e.message});
  const history=element("details",host,"","panel");element("summary",history,"Historie objednávky");
