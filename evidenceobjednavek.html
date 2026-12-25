@@ -22,16 +22,13 @@ table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:12px 9px
 @media(max-width:720px){main{padding:18px 10px 40px}header{padding:10px 12px}.panel{padding:14px}.grid{grid-template-columns:1fr 1fr}.filters>*{min-width:100%}table,tbody,tr,td{display:block}thead{display:none}tbody tr{border:1px solid #d5dfe9;border-radius:9px;margin:9px 0;padding:8px}td{border:0;padding:4px 7px}td:before{content:attr(data-label) " ";font-weight:bold;color:#53677b}.actions>*{flex:1}}
 @media(max-width:460px){.grid{grid-template-columns:1fr}}
 </style></head><body>
-<header><img class="logo" src="logo.png?v=20261130" alt="KovoHladil"><nav><a class="btn" href="objednávky.html">← Objednávky</a><a class="btn" href="?view=list">Seznam objednávek</a><a class="btn primary" href="?view=new">＋ Přidat objednávku</a></nav></header>
+<header><img class="logo" src="logo.png?v=20261130" alt="KovoHladil"><nav><a id="back" class="btn" href="objednávky.html">← Zpět</a></nav></header>
 <main><h1 id="title">Evidence objednávek</h1><p class="muted" id="subtitle"></p>
 <div id="message" role="status" hidden></div>
 <section id="aiPanel" class="panel" hidden>
-<h2>Načíst objednávku pomocí AI</h2>
-<p class="muted">Vyberte původní PDF, fotografii nebo Excel. Soubor se uloží do Supabase a AI připraví návrh ke kontrole.</p>
-<label>Soubor objednávky<input id="aiFile" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.xls,.xlsx,.csv"></label>
-<p class="muted small">Jeden soubor představuje jednu objednávku. Maximálně 20 MB.</p>
-<div class="actions"><button type="button" id="manualOrder">Vyplnit ručně</button><button type="button" id="refreshAi">Obnovit návrhy</button></div>
-<div id="aiQueue" aria-live="polite"></div></section>
+<label>Soubor pro nahrání<input id="aiFile" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.xls,.xlsx,.csv"></label>
+<p class="muted small">PDF, fotografie nebo Excel, maximálně 20 MB.</p>
+<p id="aiStatus" role="status" aria-live="polite" class="muted" hidden></p></section>
 <div id="aiReview" class="panel" hidden></div><section id="editor" hidden><form id="orderForm">
 <div class="panel"><h2>Hlavička objednávky</h2><div class="grid">
 <label>Zákazník *<select id="customer" required></select></label>
@@ -54,7 +51,7 @@ table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:12px 9px
 <div class="panel"><div class="item-head"><h2 style="margin:0">Položky a dodávky</h2><button type="button" id="addItem">＋ Přidat položku</button></div>
 <p class="muted small">Pro různé termíny přidejte samostatné řádky stejného dílu.</p>
 <div id="items"></div><datalist id="drawings"></datalist>
-<div class="panel"><h2>Původní dokumenty</h2><p class="muted small">Přiložte původní PDF, fotografii nebo Excel. Dokumenty zůstanou uložené u objednávky včetně času přidání. Maximálně 20 MB na soubor.</p>
+<div class="panel" id="manualAttachments"><h2>Původní dokumenty</h2><p class="muted small">Přiložte původní PDF, fotografii nebo Excel. Dokumenty zůstanou uložené u objednávky včetně času přidání. Maximálně 20 MB na soubor.</p>
 <label>Vybrat dokumenty<input id="orderFiles" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.xls,.xlsx,.xlsm,.csv"></label>
 <div id="pendingFiles"></div><button type="button" id="attachNow" hidden>Přiložit k uložené objednávce</button>
 <div id="savedFiles"></div></div>
@@ -140,7 +137,7 @@ function addItem(v={}){
 function renumber(){Array.from($("items").children).forEach((b,i)=>b.querySelector("strong").textContent="Položka "+(i+1))}
 function itemValues(){return Array.from($("items").children).map(b=>{const v={};b.querySelectorAll("[data-key]").forEach(e=>{const k=e.dataset.key;v[k]=k==="mnozstvi"||k==="cena"?(e.value===""?null:Number(e.value)):e.value.trim()});return v})}
 function openEditor(r=null){
- record=r;aiDraft=null;$("aiPanel").hidden=true;$("aiReview").hidden=true;$("save").textContent="Uložit objednávku";$("number").required=false;$("currency").required=false;dirty=false;$("listing").hidden=true;$("editor").hidden=false;$("title").textContent=r?"Objednávka OBJ-"+String(r.id).padStart(6,"0"):"Přidat objednávku";
+ record=r;aiDraft=null;$("manualAttachments").hidden=false;$("cancel").textContent="Zrušit úpravy";$("aiPanel").hidden=true;$("aiReview").hidden=true;$("save").textContent="Uložit objednávku";$("number").required=false;$("currency").required=false;dirty=false;$("listing").hidden=true;$("editor").hidden=false;$("title").textContent=r?"Objednávka OBJ-"+String(r.id).padStart(6,"0"):"Přidat objednávku";
  $("subtitle").textContent="Údaje přepište z e-mailu nebo jeho přílohy.";
  $("customer").value=r?.zakaznik_kod||"";$("number").value=r?.cislo_objednavky||"";$("type").value=r?.typ||"objednavka";
  $("received").value=r?.prijato_dne||today();$("orderDate").value=r?.datum_objednavky||"";$("currency").value=r?.mena||"CZK";
@@ -161,11 +158,11 @@ async function saveOrder(e){
  if(!p.polozky.length||p.polozky.some(v=>!v.vykres&&!v.vykres_zakaznika&&!v.nazev)){message("Každá položka musí mít výkres, zákaznickou položku nebo název.",true);return}
  busy=true;$("save").disabled=true;
  try{const saved=aiDraft?await secureCall("objednavky_ai_schvalit",{id:aiDraft,navrh:p}):await secureCall("objednavky_ulozit",p);
- if(aiDraft){aiDraft=null;dirty=false;showList();message("Objednávka byla potvrzena a původní dokument přiložen.");return}
+ if(aiDraft){aiDraft=null;currentAiId=null;dirty=false;showIntake();message("Objednávka byla potvrzena a původní dokument přiložen.");return}
  record=saved;dirty=false;$("attachNow").hidden=false;await uploadPending(saved.id);await loadAttachments(saved.id);$("historyBtn").hidden=false;$("title").textContent="Objednávka OBJ-"+String(saved.id).padStart(6,"0");message(pendingFiles.length?"Objednávka je uložená. Některé přílohy čekají na opakování.":"Objednávka byla uložena do Supabase.",pendingFiles.length>0);}
  catch(e){message(e.message,true)}finally{busy=false;$("save").disabled=false}
 }
-function showList(){record=null;aiDraft=null;$("aiReview").hidden=true;$("aiPanel").hidden=false;loadAiQueue();dirty=false;$("editor").hidden=true;$("listing").hidden=false;$("title").textContent="Seznam objednávek";$("subtitle").textContent="Vyhledejte objednávku podle zákazníka, roku nebo čísla.";message("");offset=0;loadList()}
+function showList(){record=null;aiDraft=null;$("aiReview").hidden=true;$("aiPanel").hidden=true;dirty=false;$("editor").hidden=true;$("listing").hidden=false;$("title").textContent="Seznam objednávek";$("subtitle").textContent="Vyhledejte objednávku podle zákazníka, roku nebo čísla.";message("");offset=0;loadList()}
 async function loadList(){
  $("list").textContent="Načítám…";const ticket=++listSeq;
  try{const p=await secureCall("objednavky_cteni",{offset,rok:$("year").value,typ:$("filterType").value,rok_platnosti:$("validYear").value,zakaznik:$("filterCustomer").value,hledani:$("search").value.trim()});if(ticket!==listSeq)return;
@@ -233,41 +230,37 @@ $("attachNow").onclick=async()=>{
 };
 $("orderForm").addEventListener("input",mark);$("orderForm").onsubmit=saveOrder;
 $("addItem").onclick=()=>{addItem();mark()};
-$("cancel").onclick=()=>{if(dirty&&!confirm("Zahodit neuložené změny?"))return;showList()};
+$("cancel").onclick=async()=>{
+ if(aiDraft){await discardReview();return}
+ if(dirty&&!confirm("Zahodit neuložené změny?"))return;showList()
+};
 $("historyBtn").onclick=async()=>{if(!record)return;const host=$("history");host.hidden=false;host.textContent="Načítám historii…";try{const rows=await secureCall("objednavky_historie",{id:record.id});host.replaceChildren();element("h3",host,"Historie změn");for(const r of rows){const d=element("details",host);element("summary",d,"Verze "+r.verze+" · "+new Date(r.vytvoreno_at).toLocaleString("cs-CZ"));element("pre",d,JSON.stringify(r.snapshot,null,2),"history")}}catch(e){host.textContent=e.message}};
 $("filter").onclick=()=>{offset=0;loadList()};$("search").onkeydown=e=>{if(e.key==="Enter"){$("filter").click()}};
 $("prev").onclick=()=>{offset=Math.max(0,offset-50);loadList()};$("next").onclick=()=>{if(offset+50<total){offset+=50;loadList()}};
 window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=""}});
 
+
+let currentAiId=null;
 function showIntake(){
  record=null;aiDraft=null;dirty=false;$("editor").hidden=true;$("listing").hidden=true;$("aiReview").hidden=true;$("aiPanel").hidden=false;
- $("title").textContent="Přidat objednávku";$("subtitle").textContent="Nahrajte původní soubor a zkontrolujte připravený návrh.";message("");loadAiQueue();
+ $("title").textContent="Přidat objednávku";$("subtitle").textContent="Nahrajte původní soubor a zkontrolujte připravený návrh.";message("");
+ $("aiStatus").hidden=true;$("aiFile").disabled=false;$("aiFile").value="";
 }
-async function loadAiQueue(){
- if(aiListBusy||$("aiPanel").hidden)return;aiListBusy=true;
- try{
-  const rows=await secureCall("objednavky_ai_seznam",{}),host=$("aiQueue");host.replaceChildren();
-  const active=rows.filter(r=>r.stav!=="schvaleno");
-  element("h3",host,"Návrhy ke zpracování a kontrole");
-  if(!active.length)element("p",host,"Žádné čekající návrhy.","muted");
-  const labels={ceka:"Čeká na zpracování",zpracovava:"AI zpracovává",ke_kontrole:"Ke kontrole",chyba:"Chyba zpracování"};
-  for(const r of active){
-   const box=element("div",host,"","item");element("strong",box,r.nazev);element("p",box,labels[r.stav]||r.stav,"muted");
-   if(r.chyba)element("p",box,r.chyba,"danger");
-   const actions=element("div",box,"","actions");
-   if(r.stav==="ke_kontrole"){const b=element("button",actions,"Zkontrolovat návrh","primary");b.type="button";b.onclick=()=>reviewAi(r)}
-   if(r.stav==="chyba"||r.stav==="ceka"||(r.stav==="zpracovava"&&Date.now()-Date.parse(r.upraveno_at)>600000)){
-    const b=element("button",actions,"Spustit zpracování");b.type="button";b.onclick=async()=>{b.disabled=true;try{await secureCall("objednavky_ai_spustit",{id:r.id});await loadAiQueue()}catch(e){message(e.message,true)}finally{b.disabled=false}};
-   }
-   const f=element("button",actions,"Původní soubor");f.type="button";f.onclick=()=>downloadAi(r.id);
-  }
-  const done=rows.filter(r=>r.stav==="schvaleno");
-  if(done.length){const d=element("details",host);element("summary",d,"Nedávno schválené návrhy");for(const r of done)element("p",d,r.nazev+" · "+new Date(r.upraveno_at).toLocaleString("cs-CZ"),"muted small")}
- }catch(e){message(e.message,true)}finally{aiListBusy=false}
+async function discardReview(){
+ if(!aiDraft)return;
+ $("cancel").disabled=true;
+ try{await secureCall("objednavky_ai_zrusit",{id:aiDraft});currentAiId=null;dirty=false;showIntake();message("Návrh byl zrušen.");}
+ catch(e){message(e.message||"Návrh nelze zrušit.",true)}finally{$("cancel").disabled=false}
 }
+$("back").onclick=async e=>{
+ if(!aiDraft)return;
+ e.preventDefault();$("back").setAttribute("aria-disabled","true");
+ try{await secureCall("objednavky_ai_zrusit",{id:aiDraft});dirty=false;aiDraft=null;currentAiId=null;location.href=$("back").href}
+ catch(err){message(err.message||"Návrh nelze zrušit.",true)}finally{$("back").removeAttribute("aria-disabled")}
+};
 async function downloadAi(id){try{const r=await secureCall("objednavky_ai_soubor",{id});const a=document.createElement("a");a.href=r.url;a.target="_blank";a.rel="noopener";a.click()}catch(e){message(e.message,true)}}
 function reviewAi(j){
- const n=j.navrh||{};openEditor(null);aiDraft=j.id;
+ const n=j.navrh||{};openEditor(null);aiDraft=j.id;$("manualAttachments").hidden=true;$("cancel").textContent="Zrušit návrh";
  $("title").textContent="Kontrola návrhu objednávky";$("subtitle").textContent="Zkontrolujte údaje podle originálu a potvrďte objednávku.";
  $("customer").value=n.zakaznik_kod||"";$("number").value=n.cislo_objednavky||"";$("number").required=true;
  $("type").value=n.typ||"objednavka";$("orderDate").value=n.datum_objednavky||"";
@@ -286,23 +279,31 @@ function reviewAi(j){
  const b=element("button",host,"Otevřít původní soubor");b.type="button";b.onclick=()=>downloadAi(j.id);
  const d=element("details",host);element("summary",d,"Historie zpracování");element("pre",d,JSON.stringify(j.historie,null,2),"history");
 }
+
 $("aiFile").onchange=async()=>{
  const f=$("aiFile").files[0];if(!f||aiUploading)return;
  if(f.size<1||f.size>20971520||!/\.(pdf|jpe?g|png|webp|xls|xlsx|csv)$/i.test(f.name)){message("Nepodporovaný soubor nebo velikost nad 20 MB.",true);$("aiFile").value="";return}
- aiUploading=true;$("aiFile").disabled=true;message("Nahrávám původní soubor…");
+ aiUploading=true;$("aiFile").disabled=true;message("");
+ const status=$("aiStatus");status.hidden=false;status.textContent="Nahrávám původní soubor…";
  try{
-  const u=await secureCall("objednavky_ai_zalozit",{nazev:f.name,velikost:f.size});
+  const u=await secureCall("objednavky_ai_zalozit",{nazev:f.name,velikost:f.size});currentAiId=u.id;
   const {error}=await supabaseClient.storage.from("objednavky-prilohy").uploadToSignedUrl(u.path,u.token,f,{contentType:u.mime});
   if(error)throw new Error(error.message||"Nahrání selhalo.");
   await secureCall("objednavky_ai_spustit",{id:u.id});
-  message("Soubor je uložený v Supabase. AI připravuje návrh.");await loadAiQueue();
- }catch(e){message(e.message||"Nahrání se nezdařilo.",true);await loadAiQueue()}
- finally{aiUploading=false;$("aiFile").disabled=false;$("aiFile").value=""}
+  status.textContent="AI připravuje návrh ke kontrole…";
+  const deadline=Date.now()+300000;
+  while(Date.now()<deadline){
+   await new Promise(resolve=>setTimeout(resolve,2500));
+   const job=await secureCall("objednavky_ai_stav",{id:u.id});
+   if(job.stav==="ke_kontrole"){reviewAi(job);return}
+   if(job.stav==="chyba")throw new Error(job.chyba||"Zpracování se nezdařilo.");
+  }
+  throw new Error("Zpracování trvá příliš dlouho. Nahrajte prosím soubor znovu.");
+ }catch(e){
+  if(currentAiId){try{await secureCall("objednavky_ai_zrusit",{id:currentAiId})}catch{}currentAiId=null}
+  status.hidden=true;message(e.message||"Zpracování se nezdařilo.",true);
+ }finally{aiUploading=false;$("aiFile").disabled=false;$("aiFile").value=""}
 };
-$("manualOrder").onclick=()=>openEditor();
-$("refreshAi").onclick=()=>loadAiQueue();
-setInterval(()=>{if(!aiUploading&&!$("aiPanel").hidden)loadAiQueue()},20000);
-
 supabaseClient.auth.onAuthStateChange(event=>{if(event==="SIGNED_OUT")location.replace("login.html")});
 async function start(){
  try{
