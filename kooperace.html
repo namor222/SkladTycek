@@ -30,6 +30,13 @@ td{padding:12px;border-bottom:1px solid #e8edf2}tbody tr:last-child td{border-bo
 <body><main class="page">
 <header class="header"><div class="brand"><h1>Kooperace</h1></div><a class="btn" href="Skladvýrobkůoperace.html">← Menu</a></header>
 <p id="message" class="message hidden" role="status" aria-live="polite"></p>
+<section class="panel" id="directPanel" hidden><div class="panel-head"><h2>Zahájit první kooperaci</h2></div>
+<p class="muted">Pro výkresy, které podle kalkulace začínají tímto krokem.</p>
+<form id="directForm" class="item-form">
+<div class="field"><label for="directDrawing">Výkres</label><input id="directDrawing" name="cislo_vykresu" list="directDrawings" inputmode="numeric" required><datalist id="directDrawings"></datalist></div>
+<div class="field"><label for="directGuide">Průvodka</label><input id="directGuide" name="pruvodka" maxlength="120" required></div>
+<div class="field"><label for="directQty">Počet kusů</label><input id="directQty" name="pocet" type="number" min="1" max="100000000" step="1" inputmode="numeric" required></div>
+<button class="btn btn-primary" type="submit">Zahájit</button></form></section>
 <section class="panel"><div class="panel-head"><h2>Čeká na kooperaci</h2></div><div id="queue" class="empty">Načítám čekající dávky…</div></section>
 <section class="panel"><div class="panel-head"><h2>Průběh kooperací</h2></div><div id="packages" class="empty">Načítám odeslané balíky…</div></section>
 
@@ -176,7 +183,19 @@ async function adjustWeight(e){
 }
  async function sendPackage(e){e.preventDefault();const form=e.currentTarget,button=form.querySelector("button"),quantity=Number(form.elements.pocet.value),max=Number(form.dataset.max),id=Number(form.dataset.id);if(!Number.isSafeInteger(quantity)||quantity<1||quantity>max){msg("Počet kusů v balíku musí být od 1 do "+nf.format(max)+".",true);return}button.disabled=true;try{const result=await secureCall("vytvorit-balik-kooperace",{fronta_id:id,pocet:quantity});await load();msg("Balík byl odeslán: "+nf.format(quantity)+" ks · výkres "+result.cislo_vykresu+" · průvodka "+result.pruvodka+". "+(Number(result.zbyva_pred_odeslanim)>0?nf.format(Number(result.zbyva_pred_odeslanim))+" ks zůstává k rozdělení do dalších balíků.":"Všechny dostupné kusy jsou rozdělené do balíků."))}catch(err){msg(err?.message||"Odeslání balíku do kooperace se nezdařilo.",true)}finally{button.disabled=false}}
 function renderTotals(){const el=document.getElementById("totals");if(!el)return;const rows=dataState?.odmastene||[];if(!rows.length){el.className="empty";el.textContent="Zatím nejsou zapsané žádné dokončené dávky.";return}el.className="table-wrap";el.innerHTML='<table><thead><tr><th>VÝKRES</th><th>PRŮVODKA</th><th>CELKEM ODMÁŠTĚNO</th></tr></thead><tbody>'+rows.map(r=>'<tr><td><strong>'+productDrawingLink(r.cislo_vykresu)+'</strong></td><td>'+materialRouteLink(r.pruvodka)+'</td><td class="qty">'+nf.format(Number(r.pocet_kusu)||0)+' ks</td></tr>').join("")+'</tbody></table>'}
- async function load(){dataState=await secureCall("cteni",null);if(!Array.isArray(dataState?.fronta)||!Array.isArray(dataState?.behy)||!Array.isArray(dataState?.baliky))throw new Error("Supabase nevrátil platnou výrobní frontu a balíky kooperace.");renderQueue();renderPackages();renderTotals()}
+ function renderDirectStart(){
+ const codes=dataState?.zahajitelne?.kooperace||[],panel=document.getElementById("directPanel"),list=document.getElementById("directDrawings");
+ panel.hidden=!codes.length;
+ list.replaceChildren(...codes.map(code=>{const option=document.createElement("option");option.value=code;return option}));
+}
+document.getElementById("directForm").addEventListener("submit",async e=>{
+ e.preventDefault();const form=e.currentTarget,button=form.querySelector("button"),drawing=form.elements.cislo_vykresu.value.trim(),guide=form.elements.pruvodka.value.trim(),quantity=Number(form.elements.pocet.value);
+ if(!(dataState?.zahajitelne?.kooperace||[]).includes(drawing)||!guide||!Number.isSafeInteger(quantity)||quantity<1||quantity>100000000){msg("Vyberte výkres pro tento krok a vyplňte průvodku a počet kusů.",true);return}
+ button.disabled=true;
+ try{await secureCall("zahajit-prvni-krok",{cislo_vykresu:drawing,pruvodka:guide,pocet:quantity,operace:"kooperace"});form.reset();await load();msg(nf.format(quantity)+" ks bylo zařazeno do fronty.")}
+ catch(error){msg(error.message||"Zahájení se nezdařilo.",true)}finally{button.disabled=false}
+});
+async function load(){dataState=await secureCall("cteni",null);if(!Array.isArray(dataState?.fronta)||!Array.isArray(dataState?.behy)||!Array.isArray(dataState?.baliky))throw new Error("Supabase nevrátil platnou výrobní frontu a balíky kooperace.");renderDirectStart();renderQueue();renderPackages();renderTotals()}
 supabaseClient.auth.onAuthStateChange(event=>{if(event==="SIGNED_OUT")window.location.replace("login.html")});
 async function start(){try{const{data:s,error}=await supabaseClient.auth.getSession();if(error||!s.session){window.location.replace("login.html");return}const{data:u,error:ue}=await supabaseClient.auth.getUser();if(ue||!u?.user||u.user.id!==s.session.user.id){window.location.replace("login.html");return}await approveBrowser();const{data:p,error:pe}=await supabaseClient.from("uzivatele").select("role").eq("user_id",u.user.id).maybeSingle();if(pe||p?.role!=="vedeni"){window.location.replace("index.html");return}document.body.style.display="block";await load()}catch(e){document.body.style.display="block";msg("Přístup nebo načtení fronty se nezdařilo: "+(e?.message||String(e)),true);document.getElementById("queue").textContent="Frontu se nepodařilo načíst."}}
 
