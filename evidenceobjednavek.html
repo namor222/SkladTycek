@@ -172,11 +172,14 @@ async function loadList(){
  if(!p.rows.length){element("p",host,"Zatím žádné objednávky.","muted")}
  else{
  const table=element("table",host),head=element("thead",table),hr=element("tr",head);
- for(const t of ["Číslo","Zákazník","Typ","Přijato","Platnost","Položky","Stav"])element("th",hr,t);
+ const columns=["Číslo objednávky","Zákazník","Typ","Přijato","Termín","Položky"];
+ for(const t of columns)element("th",hr,t);
  const body=element("tbody",table);
  for(const r of p.rows){const tr=element("tr",body);tr.tabIndex=0;
- const vals=[r.cislo_objednavky||"OBJ-"+String(r.id).padStart(6,"0"),customers.get(r.zakaznik_kod)||r.zakaznik_kod,types[r.typ],dateText(r.prijato_dne),r.typ==="ramcova"?(r.platnost_od?dateText(r.platnost_od):"—")+" – "+(r.platnost_do?dateText(r.platnost_do):"bez konce"):"—",String(r.polozky.length),statuses[r.stav]];
- vals.forEach((v,i)=>{const td=element("td",tr,v);td.dataset.label=["Číslo","Zákazník","Typ","Přijato","Platnost","Položky","Stav"][i]});
+
+ const terms=[...new Set((r.polozky||[]).map(p=>[p.termin?dateText(p.termin):"",String(p.termin_text||"").trim()].filter(Boolean).join(" · ")).filter(Boolean))];
+ const vals=[r.cislo_objednavky||"OBJ-"+String(r.id).padStart(6,"0"),customers.get(r.zakaznik_kod)||r.zakaznik_kod,types[r.typ],dateText(r.prijato_dne),terms.join(", ")||"—",String((r.polozky||[]).length)];
+ vals.forEach((v,i)=>{const td=element("td",tr,v??"—");td.dataset.label=columns[i]});
  tr.setAttribute("aria-label","Zobrazit objednávku "+(r.cislo_objednavky||r.id));tr.onclick=()=>showDetail(r);tr.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();showDetail(r)}};
  }
  }
