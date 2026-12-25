@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evidence objednávek | KovoHladil</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}body{display:none;margin:0;background:#f0f3f7;color:#17283e;font:15px Arial,Helvetica,sans-serif}
+header{background:#fff;border-bottom:1px solid #d5dfe9;padding:14px 28px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.logo{width:205px;max-width:48%}main{max-width:1280px;margin:auto;padding:28px 20px 60px}
+h1{font-size:clamp(25px,4vw,36px);margin:0 0 8px}h2{font-size:21px;margin:0 0 16px}p{line-height:1.5}.muted{color:#51647a}
+nav,.actions,.filters{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+button,.btn{font:700 14px Arial,sans-serif;border:1px solid #c9d6e3;background:#fff;color:#20354e;padding:11px 16px;border-radius:8px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;min-height:42px}
+button:hover,.btn:hover{background:#e8eff6}button.primary,.btn.primary{background:#126b49;color:white;border-color:#126b49}
+button:disabled{opacity:.55;cursor:default}.panel{background:#fff;border:1px solid #d5dfe9;border-radius:12px;padding:22px;margin-top:18px;box-shadow:0 3px 12px #20354e0b}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}label{display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:13px;min-width:0}
+input,select,textarea{width:100%;min-width:0;border:1px solid #bdccda;border-radius:7px;background:#fff;color:#17283e;font:15px Arial,sans-serif;padding:10px;min-height:41px}
+input:focus,select:focus,textarea:focus{outline:2px solid #2a7ed0;outline-offset:1px}textarea{resize:vertical;min-height:72px}.wide{grid-column:1/-1}
+.item{border:1px solid #cbd9e6;border-left:5px solid #397ab9;border-radius:9px;padding:15px;margin:12px 0;background:#f8fafc}
+.item-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px}.item-head strong{font-size:17px}
+.danger{color:#9e2525}.notice{padding:12px;border-radius:7px;margin:12px 0;background:#e6f4eb;color:#175b37}.error{background:#fdeaea;color:#922626}
+table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:12px 9px;border-bottom:1px solid #d2dce6;vertical-align:top}th{background:#eaf0f6;font-size:13px}tbody tr{cursor:pointer}tbody tr:hover{background:#f0f6fc}
+.pill{display:inline-block;background:#e4edf7;border-radius:20px;padding:4px 9px;font-size:12px;font-weight:700}.filters>*{flex:1;min-width:130px}.small{font-size:13px}.history{white-space:pre-wrap;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+@media(max-width:720px){main{padding:18px 10px 40px}header{padding:10px 12px}.panel{padding:14px}.grid{grid-template-columns:1fr 1fr}.filters>*{min-width:100%}table,tbody,tr,td{display:block}thead{display:none}tbody tr{border:1px solid #d5dfe9;border-radius:9px;margin:9px 0;padding:8px}td{border:0;padding:4px 7px}td:before{content:attr(data-label) " ";font-weight:bold;color:#53677b}.actions>*{flex:1}}
+@media(max-width:460px){.grid{grid-template-columns:1fr}}
+</style></head><body>
+<header><img class="logo" src="logo.png?v=20261130" alt="KovoHladil"><nav><a class="btn" href="objednávky.html">← Objednávky</a><a class="btn" href="?view=list">Seznam objednávek</a><a class="btn primary" href="?view=new">＋ Přidat objednávku</a></nav></header>
+<main><h1 id="title">Evidence objednávek</h1><p class="muted" id="subtitle"></p>
+<div id="message" role="status" hidden></div>
+<section id="editor" hidden><form id="orderForm">
+<div class="panel"><h2>Hlavička objednávky</h2><div class="grid">
+<label>Zákazník *<select id="customer" required></select></label>
+<label>Číslo objednávky zákazníka<input id="number" maxlength="120" placeholder="Např. 1/025/083150"></label>
+<label>Typ<select id="type"><option value="objednavka">Objednávka</option><option value="ramcova">Rámcová objednávka</option><option value="dilci">Dílčí dodávka</option><option value="zmena">Změna objednávky</option></select></label>
+<label>Přijato dne *<input id="received" type="date" required></label>
+<label>Datum objednávky<input id="orderDate" type="date"></label>
+<label>Měna<select id="currency"><option>CZK</option><option>EUR</option><option>USD</option><option>GBP</option><option>PLN</option></select></label>
+<label>Navazuje na objednávku<input id="parent" maxlength="200" placeholder="Číslo rámcové nebo původní objednávky"></label>
+<label>Stav<select id="status"><option value="nova">Nová</option><option value="zpracovava_se">Zpracovává se</option><option value="uzavrena">Uzavřená</option><option value="stornovana">Stornovaná</option></select></label>
+<label>Zdroj e-mailu<input id="source" maxlength="500" placeholder="Předmět nebo odkaz na zprávu"></label>
+<label class="wide">Poznámka<textarea id="note" maxlength="4000" placeholder="Dodací podmínky, požadavky na certifikát apod."></textarea></label>
+</div></div>
+<div class="panel"><div class="item-head"><h2 style="margin:0">Položky a dodávky</h2><button type="button" id="addItem">＋ Přidat položku</button></div>
+<p class="muted small">Pro různé termíny přidejte samostatné řádky stejného dílu.</p>
+<div id="items"></div><datalist id="drawings"></datalist>
+<div class="actions"><button type="submit" class="primary" id="save">Uložit objednávku</button><button type="button" id="cancel">Zrušit úpravy</button><button type="button" id="historyBtn" hidden>Historie změn</button></div>
+<div id="history" hidden></div></div></form></section>
+<section id="listing" hidden><div class="panel"><div class="filters">
+<label>Zákazník<select id="filterCustomer"></select></label>
+<label>Rok přijetí<input id="year" type="number" min="1900" max="9999" placeholder="Všechny roky"></label>
+<label>Číslo objednávky<input id="search" maxlength="100" placeholder="Hledat číslo"></label>
+<button id="filter">Vyhledat</button></div></div>
+<div class="panel"><div id="list"></div><div class="actions" style="margin-top:14px"><button id="prev">← Předchozí</button><span id="pageInfo" class="muted"></span><button id="next">Další →</button></div></div></section>
+</main><script>
+const SUPABASE_URL="https://gmawlmsizglrnjmjegmx.supabase.co";
+const SUPABASE_KEY="sb_publishable_vR83XyBMZWGM5r7pf8GizA_AWRmgM9i";
+const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+function openBrowserDb(){return new Promise((resolve,reject)=>{const r=indexedDB.open("kovohladil-prohlizec",1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains("klice"))r.result.createObjectStore("klice")};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
+async function browserKey(){if(!window.isSecureContext||!crypto.subtle||!window.indexedDB)throw new Error("Prohlížeč nepodporuje bezpečné ověření.");const db=await openBrowserDb();try{const pair=await new Promise((resolve,reject)=>{const tx=db.transaction("klice","readonly"),r=tx.objectStore("klice").get("identita");r.onsuccess=()=>resolve(r.result||null);r.onerror=()=>reject(r.error)});if(!pair?.privateKey||!pair?.publicKey)throw new Error("V tomto prohlížeči není uložen schválený klíč.");const jwk=await crypto.subtle.exportKey("jwk",pair.publicKey);return{pair,key:{kty:"EC",crv:"P-256",x:jwk.x,y:jwk.y}}}finally{db.close()}}
+function b64url(buffer){let s="";for(const b of new Uint8Array(buffer))s+=String.fromCharCode(b);return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
+async function approveBrowser(){const{pair,key}=await browserKey();const{data:challenge,error}=await supabaseClient.functions.invoke("schvalovani-prohlizecu",{body:{akce:"vyzva",verejny_klic:key}});if(error||!challenge?.vyzva||!challenge?.vyzva_id)throw new Error("Nepodařilo se ověřit schválený prohlížeč.");const sig=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},pair.privateKey,new TextEncoder().encode(challenge.vyzva));const{data:result,error:verifyError}=await supabaseClient.functions.invoke("schvalovani-prohlizecu",{body:{akce:"overit",verejny_klic:key,vyzva_id:challenge.vyzva_id,podpis:b64url(sig)}});if(verifyError||result?.overeno!==true)throw new Error("Prohlížeč není schválený.")}
+async function secureCall(action,parameters=null){const{pair,key}=await browserKey();const{data:challenge,error:challengeError}=await supabaseClient.functions.invoke("schvalovani-prohlizecu",{body:{akce:"vyzva",verejny_klic:key}});if(challengeError||!challenge?.vyzva||!challenge?.vyzva_id)throw new Error("Ověření požadavku se nezdařilo.");const command={akce:action,metoda:"POST",cesta:"/functions/v1/vykresy-bezpecne",parametry:parameters};const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(command)));const hash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");const sig=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},pair.privateKey,new TextEncoder().encode(challenge.vyzva+":vykresy-bezpecne:v2:"+hash));const{data,error}=await supabaseClient.functions.invoke("vykresy-bezpecne",{body:{...command,verejny_klic:key,vyzva_id:challenge.vyzva_id,podpis:b64url(sig)}});if(error||data?.overeno!==true){let msg=data?.chyba;try{msg=(await error.context.json()).chyba}catch{}throw new Error(msg||"Požadavek na kalkulaci selhal.")}return data.data}
+
+const $=id=>document.getElementById(id);
+const types={objednavka:"Objednávka",ramcova:"Rámcová",dilci:"Dílčí dodávka",zmena:"Změna"};
+const statuses={nova:"Nová",zpracovava_se:"Zpracovává se",uzavrena:"Uzavřená",stornovana:"Stornovaná"};
+let customers=new Map(),drawings=new Map(),record=null,dirty=false,busy=false,offset=0,total=0,itemSeq=0;
+function element(tag,parent,text="",cls=""){const e=document.createElement(tag);e.textContent=text;e.className=cls;parent.append(e);return e}
+function message(text,error=false){const e=$("message");e.hidden=!text;e.textContent=text;e.className="notice"+(error?" error":"")}
+function today(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function dateText(s){return s?new Date(s+"T12:00:00").toLocaleDateString("cs-CZ"):"—"}
+function norm(s){return String(s??"").replace(/\s/g,"").toUpperCase()}
+function fillCustomers(select,all){select.replaceChildren();const opt=element("option",select,all?"Všichni zákazníci":"Vyberte zákazníka");opt.value="";for(const [code,name] of customers){const o=element("option",select,code+" · "+name);o.value=code}}
+function mark(){if(!busy)dirty=true}
+function addItem(v={}){
+ if($("items").children.length>=100){message("Nejvýše 100 položek.",true);return}
+ const box=element("div",$("items"),"","item");box.dataset.seq=String(++itemSeq);
+ const top=element("div",box,"","item-head");element("strong",top,"Položka");
+ const remove=element("button",top,"Odebrat","danger");remove.type="button";remove.onclick=()=>{box.remove();renumber();mark()};
+ const grid=element("div",box,"","grid");
+ function field(label,key,kind="text",val="",max=0){
+  const lab=element("label",grid,label),input=element("input",lab);
+  input.type=kind;input.dataset.key=key;input.value=val??"";if(max)input.maxLength=max;return input;
+ }
+ const drawing=field("Náš výkres","vykres","text",v.vykres,80);drawing.setAttribute("list","drawings");
+ const customerDrawing=field("Výkres zákazníka / položka","vykres_zakaznika","text",v.vykres_zakaznika,120);
+ const name=field("Název položky","nazev","text",v.nazev,300);
+ let autoName="",autoCustomer="";
+ drawing.onchange=()=>{const found=drawings.get(norm(drawing.value));if(found){if(!name.value||name.value===autoName){name.value=found.nazev||"";autoName=name.value}if(!customerDrawing.value||customerDrawing.value===autoCustomer){customerDrawing.value=found.vykres_zakaznika||"";autoCustomer=customerDrawing.value}}mark()};
+ const qty=field("Množství *","mnozstvi","number",v.mnozstvi);qty.required=true;qty.min="0.000001";qty.max="1000000000";qty.step="any";
+ const lab=element("label",grid,"Jednotka"),unit=element("select",lab);unit.dataset.key="jednotka";
+ for(const u of ["ks","kg","m","sada"]){const o=element("option",unit,u);o.value=u}unit.value=v.jednotka||"ks";
+ const price=field("Cena za jednotku","cena","number",v.cena);price.min="0";price.max="1000000000";price.step="any";
+ field("Termín dodání","termin","date",v.termin);
+ field("Upřesnění termínu","termin_text","text",v.termin_text,200);
+ field("Poznámka k položce","poznamka","text",v.poznamka,1000);
+ renumber();
+}
+function renumber(){Array.from($("items").children).forEach((b,i)=>b.querySelector("strong").textContent="Položka "+(i+1))}
+function itemValues(){return Array.from($("items").children).map(b=>{const v={};b.querySelectorAll("[data-key]").forEach(e=>{const k=e.dataset.key;v[k]=k==="mnozstvi"||k==="cena"?(e.value===""?null:Number(e.value)):e.value.trim()});return v})}
+function openEditor(r=null){
+ record=r;dirty=false;$("listing").hidden=true;$("editor").hidden=false;$("title").textContent=r?"Objednávka OBJ-"+String(r.id).padStart(6,"0"):"Přidat objednávku";
+ $("subtitle").textContent="Údaje přepište z e-mailu nebo jeho přílohy.";
+ $("customer").value=r?.zakaznik_kod||"";$("number").value=r?.cislo_objednavky||"";$("type").value=r?.typ||"objednavka";
+ $("received").value=r?.prijato_dne||today();$("orderDate").value=r?.datum_objednavky||"";$("currency").value=r?.mena||"CZK";
+ $("parent").value=r?.vazba||"";$("status").value=r?.stav||"nova";$("source").value=r?.zdroj||"";$("note").value=r?.poznamka||"";
+ $("items").replaceChildren();for(const v of (r?.polozky?.length?r.polozky:[{}]))addItem(v);
+ $("historyBtn").hidden=!r;$("history").hidden=true;$("history").replaceChildren();message("");window.scrollTo(0,0);
+}
+function payload(){return {id:record?.id??null,verze:record?.verze??null,zakaznik_kod:$("customer").value,cislo_objednavky:$("number").value.trim(),
+ typ:$("type").value,prijato_dne:$("received").value,datum_objednavky:$("orderDate").value||null,mena:$("currency").value,
+ vazba:$("parent").value.trim(),stav:$("status").value,zdroj:$("source").value.trim(),poznamka:$("note").value.trim(),polozky:itemValues()}}
+async function saveOrder(e){
+ e.preventDefault();if(busy)return;const p=payload();
+ if(!p.polozky.length||p.polozky.some(v=>!v.vykres&&!v.vykres_zakaznika&&!v.nazev)){message("Každá položka musí mít výkres, zákaznickou položku nebo název.",true);return}
+ busy=true;$("save").disabled=true;
+ try{const saved=await secureCall("objednavky_ulozit",p);record=saved;dirty=false;$("historyBtn").hidden=false;$("title").textContent="Objednávka OBJ-"+String(saved.id).padStart(6,"0");message("Objednávka byla uložena do Supabase.");}
+ catch(e){message(e.message,true)}finally{busy=false;$("save").disabled=false}
+}
+function showList(){record=null;dirty=false;$("editor").hidden=true;$("listing").hidden=false;$("title").textContent="Seznam objednávek";$("subtitle").textContent="Vyhledejte objednávku podle zákazníka, roku nebo čísla.";message("");offset=0;loadList()}
+async function loadList(){
+ $("list").textContent="Načítám…";const ticket=++listSeq;
+ try{const p=await secureCall("objednavky_cteni",{offset,rok:$("year").value,zakaznik:$("filterCustomer").value,hledani:$("search").value.trim()});if(ticket!==listSeq)return;
+ total=p.count;const host=$("list");host.replaceChildren();
+ if(!p.rows.length){element("p",host,"Žádné objednávky pro tento výběr.","muted")}
+ else{
+ const table=element("table",host),head=element("thead",table),hr=element("tr",head);
+ for(const t of ["Číslo","Zákazník","Typ","Přijato","Položky","Stav"])element("th",hr,t);
+ const body=element("tbody",table);
+ for(const r of p.rows){const tr=element("tr",body);tr.tabIndex=0;
+ const vals=[r.cislo_objednavky||"OBJ-"+String(r.id).padStart(6,"0"),customers.get(r.zakaznik_kod)||r.zakaznik_kod,types[r.typ],dateText(r.prijato_dne),String(r.polozky.length),statuses[r.stav]];
+ vals.forEach((v,i)=>{const td=element("td",tr,v);td.dataset.label=["Číslo","Zákazník","Typ","Přijato","Položky","Stav"][i]});
+ tr.onclick=()=>openEditor(r);tr.onkeydown=e=>{if(e.key==="Enter")openEditor(r)};
+ }
+ }
+ $("pageInfo").textContent=total?Math.min(offset+1,total)+"–"+Math.min(offset+50,total)+" z "+total:"0 záznamů";
+ $("prev").disabled=offset===0;$("next").disabled=offset+50>=total;
+ }catch(e){if(ticket===listSeq){$("list").textContent=e.message;message(e.message,true)}}
+}
+let listSeq=0;
+$("orderForm").addEventListener("input",mark);$("orderForm").onsubmit=saveOrder;
+$("addItem").onclick=()=>{addItem();mark()};
+$("cancel").onclick=()=>{if(dirty&&!confirm("Zahodit neuložené změny?"))return;showList()};
+$("historyBtn").onclick=async()=>{if(!record)return;const host=$("history");host.hidden=false;host.textContent="Načítám historii…";try{const rows=await secureCall("objednavky_historie",{id:record.id});host.replaceChildren();element("h3",host,"Historie změn");for(const r of rows){const d=element("details",host);element("summary",d,"Verze "+r.verze+" · "+new Date(r.vytvoreno_at).toLocaleString("cs-CZ"));element("pre",d,JSON.stringify(r.snapshot,null,2),"history")}}catch(e){host.textContent=e.message}};
+$("filter").onclick=()=>{offset=0;loadList()};$("search").onkeydown=e=>{if(e.key==="Enter"){$("filter").click()}};
+$("prev").onclick=()=>{offset=Math.max(0,offset-50);loadList()};$("next").onclick=()=>{if(offset+50<total){offset+=50;loadList()}};
+window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=""}});
+supabaseClient.auth.onAuthStateChange(event=>{if(event==="SIGNED_OUT")location.replace("login.html")});
+async function start(){
+ try{
+ const {data:session,error}=await supabaseClient.auth.getSession();if(error||!session.session){location.replace("login.html");return}
+ const {data:user,error:ue}=await supabaseClient.auth.getUser();if(ue||user.user?.id!==session.session.user.id){location.replace("login.html");return}
+ await approveBrowser();
+ const {data:profile,error:pe}=await supabaseClient.from("uzivatele").select("role").eq("user_id",user.user.id).maybeSingle();
+ if(pe||profile?.role!=="vedeni"){location.replace("index.html");return}
+ const p=await secureCall("objednavky_podklady");
+ customers=new Map((p.zakaznici||[]).map(x=>[x.cislo,x.nazev]));
+ drawings=new Map((p.kalkulace||[]).map(x=>[norm(x.vykres),x]));
+ for(const d of p.vykresy||[]){const o=element("option",$("drawings"));o.value=d.cislo}
+ fillCustomers($("customer"),false);fillCustomers($("filterCustomer"),true);
+ document.body.style.display="block";
+ if(new URLSearchParams(location.search).get("view")==="new")openEditor();else showList();
+ }catch(e){document.body.style.display="block";message(e.message||"Načtení se nezdařilo.",true)}
+}
+start();
+</script></body></html>
