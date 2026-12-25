@@ -1096,6 +1096,18 @@
                 </a>
 
 
+                <a id="mozekButton" href="mozek.html" class="menu-card role-hidden" aria-label="Mozek">
+                    <div class="warehouse-icon order-icon" aria-hidden="true">
+                        <svg viewBox="0 0 64 64" focusable="false">
+                            <path d="M30 13c-5-7-15-5-17 2-7 1-10 8-7 14-4 7 0 15 7 17 2 7 11 10 17 4V13zM34 13c5-7 15-5 17 2 7 1 10 8 7 14 4 7 0 15-7 17-2 7-11 10-17 4V13z"></path>
+                            <path d="M13 16c1 6 5 8 10 8M7 30c5-2 10 0 13 5M14 46c1-5 5-8 11-8M51 16c-1 6-5 8-10 8M57 30c-5-2-10 0-13 5M50 46c-1-5-5-8-11-8"></path>
+                        </svg>
+                    </div>
+                    <h2 class="menu-title">Mozek</h2>
+                    <p class="menu-description">Interaktivní vizualizace Supabase</p>
+                    <span class="menu-arrow" aria-hidden="true">→</span>
+                </a>
+
                 <!--
                     =================================================
                     SEM POZDĚJI PŘIDÁME DALŠÍ MODULY.
@@ -1248,6 +1260,7 @@
                 if (!chybaRole && uzivatel?.role === "vedeni") {
                     document.getElementById("skladVyrobkuLink").classList.remove("role-hidden");
                     document.getElementById("objednavkyButton").classList.remove("role-hidden");
+                    document.getElementById("mozekButton").classList.remove("role-hidden");
                 }
                 document.body.style.display = "block";
             } catch (error) {
