@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plánování výroby | KovoHladil</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}body{display:none;margin:0;background:#f1f5f9;color:#14233b;font:15px Arial,Helvetica,sans-serif}
+header{background:white;border-bottom:1px solid #d5deea;display:flex;align-items:center;justify-content:space-between;padding:12px 24px;gap:12px}
+header img{width:205px;max-width:45%;height:auto}main{max-width:1500px;margin:auto;padding:24px}
+h1{font-size:clamp(25px,4vw,36px);margin:0 0 8px}h2,h3,p{margin:0}p{line-height:1.45}.muted{color:#52667e}.toolbar,.actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.toolbar{justify-content:space-between;margin:20px 0}.week{font-weight:700}
+button,.btn{border:1px solid #c5d2df;background:white;color:#14233b;border-radius:8px;padding:10px 15px;min-height:40px;font:700 14px Arial;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+button:hover,.btn:hover{background:#e8eff6}button.primary{background:#146b49;border-color:#146b49;color:white}button:disabled{opacity:.55;cursor:default}
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+.machine{border:1px solid #cedae6;background:white;border-radius:12px;overflow:hidden;min-width:0}
+.machine-head{padding:15px;background:#e6eef7;border-bottom:1px solid #cbd9e6;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.machine-head h2{font-size:19px}.machine-body{padding:12px;display:grid;gap:10px}.job{border:1px solid #cbdbe8;border-left:5px solid #268460;border-radius:8px;background:#f8fafc;padding:12px;display:grid;gap:6px;overflow-wrap:anywhere}
+.job strong{font-size:17px}.job .actions{margin-top:4px}.empty{padding:14px 5px;color:#60758c}.small{font-size:13px}
+.notice{padding:12px;border-radius:8px;background:#e5f4eb;color:#175b37;margin:12px 0}.notice.error{background:#fdeaea;color:#922626}
+dialog{width:min(650px,95vw);max-height:92vh;border:1px solid #cbd8e5;border-radius:12px;padding:20px;color:#14233b;overflow:auto}dialog::backdrop{background:#14233b80}
+form{display:grid;gap:13px}label{display:grid;gap:6px;font-weight:700;font-size:13px}input,select,textarea{width:100%;min-width:0;border:1px solid #bdccda;border-radius:7px;background:white;color:#14233b;padding:10px;font:15px Arial;min-height:40px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.danger{color:#9e2525}.dialog-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:10px}
+@media(max-width:1050px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){header{padding:10px 13px}header img{width:155px}main{padding:16px 10px}.board,.grid{grid-template-columns:1fr}.toolbar{align-items:flex-start}dialog{padding:14px}}
+</style></head><body>
+<header><img src="logo.png?v=20261130" alt="KovoHladil"><a class="btn" href="objednávky.html">← Zpět</a></header>
+<main><h1>Plánování výroby</h1><p class="muted">Týdenní plán jednotlivých strojů.</p>
+<div class="toolbar"><div class="actions"><button id="prev" type="button">←</button><span id="weekLabel" class="week"></span><button id="next" type="button">→</button><button id="today" type="button">Dnes</button></div><button id="add" class="primary" type="button">＋ Naplánovat výrobu</button></div>
+<div id="notice" role="status" hidden></div><div id="board" class="board"></div></main>
+<dialog id="editor"><div class="dialog-head"><h2 id="editorTitle">Naplánovat výrobu</h2><button id="close" type="button">Zavřít</button></div>
+<form id="planForm">
+<label>Položka objednávky<select id="order" required></select></label>
+<label>Výkres z kalkulace<select id="calc" required></select></label>
+<label>Stroj<select id="machine" required></select></label>
+<label>Počet kusů<input id="qty" type="number" min="1" step="1" required></label>
+<div class="grid"><label>Začátek<input id="from" type="datetime-local" required></label><label>Konec<input id="to" type="datetime-local" required></label></div>
+<p id="estimate" class="muted small"></p><button id="reestimate" type="button">Přepočítat konec</button>
+<label>Poznámka<textarea id="note" maxlength="1000" rows="2"></textarea></label>
+<div id="formError" class="notice error" role="alert" hidden></div>
+<div class="actions"><button class="primary" id="save" type="submit">Uložit plán</button><button id="remove" class="danger" type="button" hidden>Odstranit plán</button></div>
+</form></dialog>
+<script>
+const SUPABASE_URL="https://gmawlmsizglrnjmjegmx.supabase.co";
+const SUPABASE_KEY="sb_publishable_vR83XyBMZWGM5r7pf8GizA_AWRmgM9i";
+const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+function openBrowserDb(){return new Promise((resolve,reject)=>{const r=indexedDB.open("kovohladil-prohlizec",1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains("klice"))r.result.createObjectStore("klice")};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
+async function browserKey(){if(!window.isSecureContext||!crypto.subtle||!window.indexedDB)throw new Error("Prohlížeč nepodporuje bezpečné ověření.");const db=await openBrowserDb();try{const pair=await new Promise((resolve,reject)=>{const tx=db.transaction("klice","readonly"),r=tx.objectStore("klice").get("identita");r.onsuccess=()=>resolve(r.result||null);r.onerror=()=>reject(r.error)});if(!pair?.privateKey||!pair?.publicKey)throw new Error("V tomto prohlížeči není uložen schválený klíč.");const jwk=await crypto.subtle.exportKey("jwk",pair.publicKey);return{pair,key:{kty:"EC",crv:"P-256",x:jwk.x,y:jwk.y}}}finally{db.close()}}
+function b64url(buffer){let s="";for(const b of new Uint8Array(buffer))s+=String.fromCharCode(b);return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
+async function approveBrowser(){const{pair,key}=await browserKey();const{data:challenge,error}=await supabaseClient.functions.invoke("schvalovani-prohlizecu",{body:{akce:"vyzva",verejny_klic:key}});if(error||!challenge?.vyzva||!challenge?.vyzva_id)throw new Error("Nepodařilo se ověřit schválený prohlížeč.");const sig=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},pair.privateKey,new TextEncoder().encode(challenge.vyzva));const{data:result,error:verifyError}=await supabaseClient.functions.invoke("schvalovani-prohlizecu",{body:{akce:"overit",verejny_klic:key,vyzva_id:challenge.vyzva_id,podpis:b64url(sig)}});if(verifyError||result?.overeno!==true)throw new Error("Prohlížeč není schválený.")}
+async function secureCall(action,parameters=null){const{pair,key}=await browserKey();const{data:challenge,error:challengeError}=await supabaseClient.functions.invoke("schvalovani-prohlizecu",{body:{akce:"vyzva",verejny_klic:key}});if(challengeError||!challenge?.vyzva||!challenge?.vyzva_id)throw new Error("Ověření požadavku se nezdařilo.");const command={akce:action,metoda:"POST",cesta:"/functions/v1/vykresy-bezpecne",parametry:parameters};const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(command)));const hash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");const sig=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},pair.privateKey,new TextEncoder().encode(challenge.vyzva+":vykresy-bezpecne:v2:"+hash));const{data,error}=await supabaseClient.functions.invoke("vykresy-bezpecne",{body:{...command,verejny_klic:key,vyzva_id:challenge.vyzva_id,podpis:b64url(sig)}});if(error||data?.overeno!==true){let msg=data?.chyba;try{msg=(await error.context.json()).chyba}catch{}throw new Error(msg||"Požadavek na kalkulaci selhal.")}return data.data}
+
+const $=id=>document.getElementById(id);
+
+let state=null,week=null,editing=null,manualEnd=false,loadSeq=0;
+function el(tag,parent,text="",cls=""){const e=document.createElement(tag);e.textContent=text;e.className=cls;parent.append(e);return e}
+function notice(msg="",bad=false){const n=$("notice");n.hidden=!msg;n.textContent=msg;n.className="notice"+(bad?" error":"")}
+function formError(msg=""){const n=$("formError");n.hidden=!msg;n.textContent=msg}
+function pragueParts(date){return Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Prague",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(date).filter(x=>x.type!=="literal").map(x=>[x.type,x.value]))}
+function localStamp(d){const p=pragueParts(new Date(d));return p.year+"-"+p.month+"-"+p.day+"T"+p.hour+":"+p.minute}
+function today(){return localStamp(new Date()).slice(0,10)}
+function shift(day,n){const d=new Date(day+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
+function monday(day){const d=new Date(day+"T12:00:00Z");return shift(day,-((d.getUTCDay()+6)%7))}
+function dateLabel(day){return new Date(day+"T12:00:00Z").toLocaleDateString("cs-CZ",{day:"numeric",month:"numeric",year:"numeric",timeZone:"UTC"})}
+function stampLabel(s){const t=localStamp(s);return dateLabel(t.slice(0,10))+" "+t.slice(11)}
+function wallAdd(s,minutes){const d=new Date(s+":00Z");if(!Number.isFinite(d.getTime()))return "";return new Date(d.getTime()+minutes*60000).toISOString().slice(0,16)}
+function norm(s){return String(s??"").replace(/\s/g,"").toUpperCase()}
+function orderEntries(){
+ const used=new Map((state?.naplanovano||[]).map(x=>[x.objednavka_id+":"+x.polozka_index,x.mnozstvi]));
+ return (state?.objednavky||[]).flatMap(o=>(o.polozky||[]).map((p,i)=>{
+  const key=o.id+":"+i,back=editing&&editing.objednavka_id===o.id&&editing.polozka_index===i?editing.mnozstvi:0;
+  return {key,o,p,i,left:Number(p.mnozstvi)-(used.get(key)||0)+back};
+ })).filter(x=>x.p.jednotka==="ks"&&Number.isSafeInteger(Number(x.p.mnozstvi))&&x.left>0);
+}
+function options(select,items,placeholder,value=""){
+ select.replaceChildren();if(placeholder!==null){const o=el("option",select,placeholder);o.value=""}
+ for(const [v,label] of items){const o=el("option",select,label);o.value=String(v)}
+ if([...select.options].some(o=>o.value===String(value)))select.value=String(value);
+}
+async function loadBoard(){
+ const ticket=++loadSeq;notice("Načítám plán…");
+ try{
+  const data=await secureCall("plan_vyroby_podklady",{od:week,do:shift(week,7)});if(ticket!==loadSeq)return;
+  state=data;renderBoard();notice("");
+ }catch(e){if(ticket===loadSeq){notice(e.message,true);$("board").replaceChildren()}}
+}
+function renderBoard(){
+ $("weekLabel").textContent=dateLabel(week)+" – "+dateLabel(shift(week,6));
+ const board=$("board");board.replaceChildren();
+ for(const m of state.stroje){
+  const card=el("section",board,"","machine"),head=el("div",card,"","machine-head");el("h2",head,m.nazev);
+  const add=el("button",head,"＋ Přidat");add.type="button";add.onclick=()=>openEditor(null,m.kod);
+  const body=el("div",card,"","machine-body"),jobs=state.plany.filter(p=>p.stroj===m.kod);
+  if(!jobs.length)el("p",body,"Tento týden bez plánované výroby.","empty");
+  for(const p of jobs){
+   const box=el("article",body,"","job");el("strong",box,"Výkres "+p.vykres);
+   if(p.nazev)el("div",box,p.nazev);
+   el("div",box,stampLabel(p.zacatek)+" – "+stampLabel(p.konec),"small muted");
+   el("div",box,p.mnozstvi.toLocaleString("cs-CZ")+" ks · "+(p.cislo_objednavky||"Objednávka"),"small");
+   if(p.poznamka)el("div",box,p.poznamka,"small muted");
+   const actions=el("div",box,"","actions"),edit=el("button",actions,"Upravit");edit.type="button";edit.onclick=()=>openEditor(p,m.kod);
+  }
+ }
+}
+function selectedEntry(){return orderEntries().find(x=>x.key===$("order").value)}
+function refreshCalc(preferred=""){
+ const entry=selectedEntry();let list=state.kalkulace;
+ if(!entry)list=[];
+ else if(norm(entry.p.vykres))list=list.filter(c=>norm(c.vykres)===norm(entry.p.vykres));
+ const current=list.find(c=>String(c.id)===String(preferred));
+ options($("calc"),list.map(c=>[c.id,c.vykres+" · "+(c.nazev||"")+" · stroj "+c.stroj]),list.length?"Vyberte výkres":"Výkres v kalkulaci nenalezen",current?current.id:"");
+ if(!current&&list.length===1)$("calc").value=String(list[0].id);
+ refreshMachines();estimate();
+}
+function refreshMachines(preferred=""){
+ const calc=state.kalkulace.find(c=>String(c.id)===$("calc").value);
+ const old=preferred||$("machine").value;
+ const machines=state.stroje.filter(m=>!calc||m.skupina===calc.stroj);
+ options($("machine"),machines.map(m=>[m.kod,m.nazev]),"Vyberte stroj",old);
+ if(!$("machine").value&&machines.length)$("machine").value=machines[0].kod;
+}
+function estimate(){
+ const c=state.kalkulace.find(x=>String(x.id)===$("calc").value),qty=Number($("qty").value),entry=selectedEntry();
+ if(!c||!qty||c.hodiny==null||c.sekundy==null||c.hodiny===""||c.sekundy===""){ $("estimate").textContent=entry?"Délku výroby zadejte podle potřeby ručně.":"Vyberte položku objednávky.";return}
+ const minutes=Math.ceil(Number(c.hodiny)*60+Number(c.sekundy)*qty/60);
+ if(!Number.isFinite(minutes)||minutes<1){$("estimate").textContent="Délku výroby zadejte ručně.";return}
+ $("estimate").textContent="Výpočet z kalkulace: seřízení "+c.hodiny+" h + výroba "+c.sekundy+" s/ks. Celkem "+Math.floor(minutes/60)+" h "+minutes%60+" min.";
+ if(!manualEnd&&$("from").value)$("to").value=wallAdd($("from").value,minutes);
+}
+function openEditor(plan=null,machine=""){
+ if(!state)return;
+ editing=plan;manualEnd=!!plan;formError();$("editorTitle").textContent=plan?"Upravit plán":"Naplánovat výrobu";
+ $("remove").hidden=!plan;$("note").value=plan?.poznamka||"";
+ const entries=orderEntries();options($("order"),entries.map(x=>[x.key,(x.o.cislo||"OBJ-"+x.o.id)+" · "+x.o.zakaznik+" · "+(x.p.vykres||x.p.vykres_zakaznika||x.p.nazev||"Položka")+" · zbývá "+x.left+" ks"]),"Vyberte položku",plan?plan.objednavka_id+":"+plan.polozka_index:"");
+ if(plan)$("order").value=plan.objednavka_id+":"+plan.polozka_index;
+ $("qty").value=plan?.mnozstvi||"";$("qty").removeAttribute("max");
+ $("from").value=plan?localStamp(plan.zacatek):(week===monday(today())?localStamp(new Date(Date.now()+3600000)):week+"T06:00");
+ $("to").value=plan?localStamp(plan.konec):"";
+ options($("machine"),state.stroje.map(m=>[m.kod,m.nazev]),"Vyberte stroj",machine);
+ refreshCalc(plan?.kalkulace_id||"");
+ if(machine&&[...$("machine").options].some(o=>o.value===machine))$("machine").value=machine;
+ if(plan)$("to").value=localStamp(plan.konec);
+ $("editor").showModal();
+}
+$("order").onchange=()=>{const x=selectedEntry();$("qty").value=x?.left||"";if(x)$("qty").max=x.left;manualEnd=false;refreshCalc()};
+$("calc").onchange=()=>{refreshMachines();manualEnd=false;estimate()};
+$("qty").oninput=estimate;$("from").oninput=estimate;$("to").oninput=()=>{manualEnd=true};
+$("reestimate").onclick=()=>{manualEnd=false;estimate()};
+$("close").onclick=()=>$("editor").close();
+$("planForm").onsubmit=async e=>{
+ e.preventDefault();formError();const x=selectedEntry(),qty=Number($("qty").value);
+ if(!x||!Number.isSafeInteger(qty)||qty<1||qty>x.left){formError("Zkontrolujte množství a položku objednávky.");return}
+ if($("from").value>=$("to").value){formError("Konec musí být po začátku.");return}
+ $("save").disabled=true;
+ try{
+  await secureCall("plan_vyroby_ulozit",{id:editing?.id||null,obj:x.o.id,index:x.i,kalk:Number($("calc").value),stroj:$("machine").value,pocet:qty,od:$("from").value,do:$("to").value,poznamka:$("note").value.trim()});
+  week=monday($("from").value.slice(0,10));$("editor").close();await loadBoard();notice("Plán byl uložen.");
+ }catch(err){formError(err.message)}finally{$("save").disabled=false}
+};
+$("remove").onclick=async()=>{
+ if(!editing||!confirm("Odstranit tento plán výroby?"))return;
+ $("remove").disabled=true;try{await secureCall("plan_vyroby_odstranit",{id:editing.id});$("editor").close();await loadBoard();notice("Plán byl odstraněn.")}
+ catch(err){formError(err.message)}finally{$("remove").disabled=false}
+};
+$("prev").onclick=()=>{week=shift(week,-7);loadBoard()};$("next").onclick=()=>{week=shift(week,7);loadBoard()};
+$("today").onclick=()=>{week=monday(today());loadBoard()};$("add").onclick=()=>openEditor();
+supabaseClient.auth.onAuthStateChange(event=>{if(event==="SIGNED_OUT")location.replace("login.html")});
+async function start(){
+ try{
+  const {data:s,error}=await supabaseClient.auth.getSession();if(error||!s.session){location.replace("login.html");return}
+  const {data:u,error:ue}=await supabaseClient.auth.getUser();if(ue||u.user?.id!==s.session.user.id){location.replace("login.html");return}
+  await approveBrowser();const {data:p,error:pe}=await supabaseClient.from("uzivatele").select("role").eq("user_id",u.user.id).maybeSingle();
+  if(pe||p?.role!=="vedeni"){location.replace("index.html");return}
+  document.body.style.display="block";week=monday(today());await loadBoard();
+ }catch(e){document.body.style.display="block";notice(e.message,true)}
+}
+start();
+</script></body></html>
