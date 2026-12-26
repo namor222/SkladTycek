@@ -1096,6 +1096,18 @@
                 </a>
 
 
+                <a id="pruvodkyButton" href="pruvodky.html" class="menu-card role-hidden" aria-label="Průvodky">
+                    <div class="warehouse-icon order-icon" aria-hidden="true">
+                        <svg viewBox="0 0 64 64" focusable="false">
+                            <rect x="14" y="12" width="36" height="45" rx="4"></rect>
+                            <path d="M24 12V8h16v8H24zM22 26h20M22 35h20M22 44h14"></path>
+                        </svg>
+                    </div>
+                    <h2 class="menu-title">Průvodky</h2>
+                    <p class="menu-description">Výdej materiálu a zápisy směn</p>
+                    <span class="menu-arrow" aria-hidden="true">→</span>
+                </a>
+
                 <a id="mozekButton" href="mozek.html" class="menu-card role-hidden" aria-label="Mozek">
                     <div class="warehouse-icon order-icon" aria-hidden="true">
                         <svg viewBox="0 0 64 64" focusable="false">
@@ -1261,6 +1273,7 @@
                     document.getElementById("skladVyrobkuLink").classList.remove("role-hidden");
                     document.getElementById("objednavkyButton").classList.remove("role-hidden");
                     document.getElementById("mozekButton").classList.remove("role-hidden");
+                    document.getElementById("pruvodkyButton").classList.remove("role-hidden");
                 }
                 document.body.style.display = "block";
             } catch (error) {
