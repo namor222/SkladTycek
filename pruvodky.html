@@ -138,7 +138,7 @@ function renderDetail(){
  if(t.stav!=="ukonceno"){
   materialInfo(s,detail.materialy,mat);
   if(detail.materialy.length){
-   const f=node("form",mat),l=node("label",f,"Příjem materiálu"),sel=node("select",l);
+   const f=node("form",mat),l=node("label",f,"Šarže materiálu"),sel=node("select",l);
    for(const m of detail.materialy){const op=node("option",sel,fmt(m.tavba)+" · "+fmt(m.jakost)+" · "+m.delka_mm+" mm · volné "+m.dostupne);op.value=m.id}
    const qty=input(f,"Počet vydaných tyčí","number","",{min:1,step:1,required:true});
    const hint=node("p",f,"","muted");
@@ -191,7 +191,7 @@ function printLabels(per,total){
  const a=$("printArea");a.replaceChildren();const grid=node("div",a,"","labels"),s=detail.snapshot,t=detail.pruvodka;
  const heat=[...new Set(detail.vydaje.map(v=>v.detail?.tavba).filter(Boolean))].join(", ");
  for(let left=total;left>0;left-=per){
-  const l=node("div",grid,"","label-print");node("b",l,"SHODNÝ VÝROBEK · UVOLNĚNO");
+  const l=node("div",grid,"","label-print");node("b",l,"SHODNÝ VÝROBEK");
   node("p",l,"Zakázka: "+t.cislo);node("p",l,"Výkres: "+fmt(s.vykres));node("p",l,"Č. v. zákazníka: "+fmt(s.vykres_zakaznika));
   node("p",l,"Přepravka "+s.prepravka+" · "+Math.min(left,per)+" kusů");node("p",l,"Atest / tavba: "+(heat||"________"));
   node("p",l,"Datum: ______  Os. číslo: ______  Podpis: ______");
