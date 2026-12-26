@@ -21,27 +21,17 @@ label{display:grid;gap:6px;font-size:13px;font-weight:700}form{display:grid;gap:
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.section-title{margin-bottom:10px}.print-only{display:none}
 @media(max-width:850px){.layout{grid-template-columns:1fr}.list{max-height:230px}.summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){header{padding:10px 12px}header img{width:150px}main{padding:14px 10px}.panel{padding:12px}.grid{grid-template-columns:1fr}}
-@media print{
- body,body.printing{display:block!important;background:white;color:#000;font:12pt Arial}
- header,main{display:none!important}.print-only{display:block!important}
- @page{size:A4;margin:10mm}
- .print-title{font-size:22pt;text-align:center;border:2px solid #000;padding:8px;font-weight:bold}
- .print-only table{margin:0;table-layout:fixed}.print-only th,.print-only td{border:1px solid #000;color:#000;white-space:normal;padding:5px;font-size:10pt;background:white}
- .print-only tr{break-inside:avoid}.print-only .blank td{height:9mm}
- .labels{display:grid;grid-template-columns:1fr 1fr;gap:4mm}.label-print{border:2px solid #000;padding:3mm;break-inside:avoid;font-size:10pt;min-height:43mm}
- .label-print b{font-size:14pt}.label-print .ops{border-top:1px solid;margin-top:4px;padding-top:4px}
-}
 </style></head><body>
 <header><img src="logo.png?v=20261130" alt="KovoHladil"><a class="btn" href="index.html">← Zpět</a></header>
 <main><h1>Průvodky</h1>
 <div id="notice" class="notice" role="status" hidden></div>
 <div class="layout"><aside class="panel">
-<h2>Výroba</h2><div class="tabs"><button id="tabActive" class="active">Průvodky</button><button id="tabPlans">Nová průvodka</button></div>
+<h2>Výroba</h2><div class="tabs"><button id="tabOrders" class="active">Objednávky</button><button id="tabActive">Průvodky</button><button id="tabPlans">Plány</button></div>
 <input id="search" type="search" placeholder="Hledat výkres, zakázku, stroj" aria-label="Hledat">
 <div id="list" class="list"></div></aside>
 <div id="detail"><section class="panel"><h2>Vyberte průvodku</h2><p class="muted">Pro novou průvodku vyberte naplánovanou výrobu.</p></section></div>
 </div></main>
-<div id="printArea" class="print-only"></div>
+
 <script>
 const SUPABASE_URL="https://gmawlmsizglrnjmjegmx.supabase.co";
 const SUPABASE_KEY="sb_publishable_vR83XyBMZWGM5r7pf8GizA_AWRmgM9i";
@@ -56,7 +46,7 @@ async function secureCall(action,parameters=null){const{pair,key}=await browserK
 
 
 const $=id=>document.getElementById(id);
-let mode="active",selected=null,profile=null,detail=null,plans=[],travelers=[],busy=false,searchSeq=0;
+let mode="orders",selected=null,profile=null,detail=null,plans=[],travelers=[],orders=[],busy=false,searchSeq=0;
 const statuses={nova:"Čeká na výdej",vydano:"Čeká na první kus",vyroba:"Ve výrobě",ukonceno:"Ukončeno"};
 const shifts={ranni:"Ranní",odpoledni:"Odpolední",nocni:"Noční"};
 function node(tag,parent,txt="",cls=""){const e=document.createElement(tag);e.textContent=txt;e.className=cls;parent.append(e);return e}
@@ -69,31 +59,68 @@ function localHour(){return Number(new Intl.DateTimeFormat("en-GB",{timeZone:"Eu
 function currentShift(){const h=localHour();return h>=6&&h<14?"ranni":h>=14&&h<22?"odpoledni":"nocni"}
 async function api(action,data={}){return secureCall("pruvodky",{akce:action,data})}
 function renderList(){
- $("tabActive").className=mode==="active"?"active":"";$("tabPlans").className=mode==="plans"?"active":"";
+ $("tabActive").className=mode==="active"?"active":"";$("tabPlans").className=mode==="plans"?"active":"";$("tabOrders").className=mode==="orders"?"active":"";
  const host=$("list");host.replaceChildren();
  const q=$("search").value.trim().toLowerCase();
- const arr=mode==="active"?travelers:plans;
- const shown=arr.filter(x=>[x.cislo,x.vykres,x.cislo_objednavky,x.snapshot?.vykres,x.snapshot?.objednavka,x.stroj,x.snapshot?.stroj,x.nazev,x.snapshot?.nazev].join(" ").toLowerCase().includes(q));
+ const arr=mode==="orders"?orders:mode==="active"?travelers:plans;
+ const shown=arr.filter(x=>[x.cislo,x.vykres,x.cislo_objednavky,x.zakaznik_kod,x.polozka?.vykres,x.polozka?.vykres_zakaznika,x.polozka?.nazev,x.snapshot?.vykres,x.snapshot?.objednavka,x.stroj,x.snapshot?.stroj,x.nazev,x.snapshot?.nazev].join(" ").toLowerCase().includes(q));
  if(!shown.length)node("p",host,"Žádné záznamy.","muted");
  for(const x of shown){
-  const b=button(host,"",()=>open(mode,x.id),"entry"+(selected?.id===x.id&&selected?.mode===mode?" active":""));
-  node("strong",b,mode==="active"?x.cislo:"Výkres "+fmt(x.vykres));
-  node("span",b,mode==="active"?(statuses[x.stav]||x.stav)+" · "+fmt(x.snapshot?.stroj):fmt(x.stroj)+" · "+fmt(x.cislo_objednavky));
-  node("span",b,mode==="active"?fmt(x.snapshot?.objednavka)+" · shodné "+x.shodne+" / neshodné "+x.neshodne:fmt(x.mnozstvi)+" ks · "+date(x.zacatek));
+  if(mode==="orders"){
+   const key=x.id+":"+x.index;
+   const b=button(host,"",()=>openOrder(x),"entry"+(selected?.id===key&&selected?.mode===mode?" active":""));
+   node("strong",b,fmt(x.cislo_objednavky)+" · "+fmt(x.zakaznik_kod));
+   node("span",b,"Výkres "+fmt(x.polozka.vykres)+" · "+fmt(x.polozka.nazev));
+   node("span",b,fmt(x.polozka.mnozstvi)+" ks · "+date(x.polozka.termin)+(x.pruvodka_id?" · Průvodka existuje":x.plan_id?" · V plánu":""));
+  }else{
+   const b=button(host,"",()=>open(mode,x.id),"entry"+(selected?.id===x.id&&selected?.mode===mode?" active":""));
+   node("strong",b,mode==="active"?x.cislo:"Výkres "+fmt(x.vykres));
+   node("span",b,mode==="active"?(statuses[x.stav]||x.stav)+" · "+fmt(x.snapshot?.stroj):fmt(x.stroj)+" · "+fmt(x.cislo_objednavky));
+   node("span",b,mode==="active"?fmt(x.snapshot?.objednavka)+" · shodné "+x.shodne+" / neshodné "+x.neshodne:fmt(x.mnozstvi)+" ks · "+date(x.zacatek));
+  }
  }
 }
 async function loadList(){
  const seq=++searchSeq;
- try{const r=await api("podklady",{hledat:mode==="plans"?$("search").value.trim().slice(0,100):""});if(seq!==searchSeq)return;
- travelers=r.pruvodky;plans=r.plany;renderList()}catch(e){msg(e.message,true)}
+ try{
+  const r=await api("podklady",{hledat:mode==="plans"?$("search").value.trim().slice(0,100):""});
+  const o=mode==="orders"?await api("objednavky_pruvodky",{hledat:$("search").value.trim().slice(0,100)}):null;
+  if(seq!==searchSeq)return;
+  travelers=r.pruvodky;plans=r.plany;if(o)orders=o.polozky;renderList();
+ }catch(e){msg(e.message,true)}
 }
-function switchMode(m){mode=m;selected=null;detail=null;$("search").value="";$("detail").replaceChildren();node("section",$("detail"),m==="plans"?"Vyberte plán výroby.":"Vyberte průvodku.","panel");loadList()}
-$("tabActive").onclick=()=>switchMode("active");$("tabPlans").onclick=()=>switchMode("plans");
-let timer; $("search").oninput=()=>{renderList();if(mode==="plans"){clearTimeout(timer);timer=setTimeout(loadList,300)}};
+function switchMode(m){mode=m;selected=null;detail=null;$("search").value="";$("detail").replaceChildren();node("section",$("detail"),m==="orders"?"Vyberte položku objednávky.":m==="plans"?"Vyberte plán výroby.":"Vyberte průvodku.","panel");loadList()}
+$("tabActive").onclick=()=>switchMode("active");$("tabPlans").onclick=()=>switchMode("plans");$("tabOrders").onclick=()=>switchMode("orders");
+let timer; $("search").oninput=()=>{renderList();if(mode==="plans"||mode==="orders"){clearTimeout(timer);timer=setTimeout(loadList,300)}};
 async function open(m,id){
  if(busy)return;busy=true;msg("Načítám…");
  try{const r=await api(m==="plans"?"kontrola":"detail",m==="plans"?{plan_id:id}:{id});selected={mode:m,id};mode=m;detail=r;renderList();renderDetail();msg()}
  catch(e){msg(e.message,true)}finally{busy=false}
+}
+async function openOrder(x){
+ if(x.pruvodka_id){await open("active",x.pruvodka_id);return}
+ if(x.plan_id){await open("plans",x.plan_id);return}
+ if(busy)return;
+ mode="orders";selected={mode:"orders",id:x.id+":"+x.index};detail=null;renderList();
+ const host=$("detail");host.replaceChildren();
+ if(!x.kalkulace.length){
+  const p=node("section",host,"","panel");node("h2",p,"Objednávka "+fmt(x.cislo_objednavky));
+  node("p",p,"Pro výkres "+fmt(x.polozka.vykres)+" není nalezena odpovídající kalkulace. Doplňte naše číslo výkresu a kalkulaci.","notice error");return
+ }
+ if(x.kalkulace.length===1){await openOrderCalc(x,x.kalkulace[0].id);return}
+ const p=node("section",host,"","panel");node("h2",p,"Vyberte kalkulaci");
+ node("p",p,"Pro tento výkres existuje více kalkulací.","muted");
+ const f=node("form",p),l=node("label",f,"Kalkulace"),sel=node("select",l);
+ for(const c of x.kalkulace){const op=node("option",sel,"#"+c.id+" · "+fmt(c.nazev)+" · "+fmt(c.stroj));op.value=c.id}
+ const b=node("button",f,"Zobrazit podklady","primary");b.type="submit";
+ f.onsubmit=e=>{e.preventDefault();openOrderCalc(x,Number(sel.value))};
+}
+async function openOrderCalc(x,cid){
+ if(busy)return;busy=true;msg("Načítám…");
+ try{
+  const r=await api("kontrola_objednavky",{objednavka_id:x.id,index:x.index,kalkulace_id:cid});
+  selected={mode:"orders",id:x.id+":"+x.index};mode="orders";detail=r;renderList();renderDetail();msg();
+ }catch(e){msg(e.message,true)}finally{busy=false}
 }
 function field(host,label,value){const f=node("div",host,"","field");node("small",f,label);node("b",f,fmt(value))}
 function input(host,label,type,value,opts={}){
@@ -113,7 +140,7 @@ function materialInfo(s,lots,host){
  node("h3",host,"Materiál na skladě","section-title");
  if(!lots.length){node("p",host,"Pro SMKH "+fmt(s.smkh)+" není nalezen volný materiál s uvedeným SMKH.","notice error");return}
  table(host,["Tavba","Jakost","Délka mm","Volné tyče","Dodací list"],lots.map(m=>[m.tavba,m.jakost,m.delka_mm,m.dostupne,m.cislo_dodaciho_listu]));
- const per=pieces(s,3000);if(per)node("p",host,"Orientačně z 3m tyče "+per+" ks; skutečný počet závisí na délce vydaných tyčí.","muted");
+ const capacity=lots.reduce((n,m)=>n+pieces(s,Number(m.delka_mm))*Number(m.dostupne),0);if(capacity>0)node("p",host,"Orientačně z volného materiálu "+capacity.toLocaleString("cs-CZ")+" ks z plánovaných "+Number(s.mnozstvi).toLocaleString("cs-CZ")+" ks.","muted");
 }
 function pieces(s,len){const d=Number(s.delka)+Number(s.pridavek),end=Number(s.konec||0);return d>0&&len>0?Math.max(0,Math.floor((Number(len)-end)/d)):0}
 function renderDetail(){
@@ -126,33 +153,16 @@ function renderDetail(){
  if(!t){
   const m=node("section",host,"","panel");materialInfo(s,detail.materialy,m);
   const f=node("form",m),box=input(f,"Označení přepravky","text",s.prepravka,{pattern:"KVH-[0-9]{2}",required:true});
-  const create=node("button",f,"Vytvořit průvodku","primary");create.type="submit";
-  f.onsubmit=async e=>{e.preventDefault();await act("vytvorit",{plan_id:s.plan_id,prepravka:box.value.trim()})};return;
+  const create=node("button",f,"Vytvořit průvodku","primary");create.type="submit";create.disabled=!detail.materialy.length;
+  f.onsubmit=async e=>{e.preventDefault();await act(s.plan_id!=null?"vytvorit":"vytvorit_objednavku",{plan_id:s.plan_id,objednavka_id:s.objednavka_id,index:s.polozka_index,kalkulace_id:s.kalkulace_id,prepravka:box.value.trim()})};return;
  }
- const a=node("div",p,"","actions");button(a,"Tisk průvodky",()=>printTraveler());
- if(t.stav!=="ukonceno")button(a,"Aktualizovat",()=>open("active",t.id));
  const good=detail.zapisy.reduce((n,z)=>n+z.shodne,0),bad=detail.zapisy.reduce((n,z)=>n+z.neshodne,0);
  const total=node("div",p,"","summary");field(total,"Shodné celkem",good+" ks");field(total,"Neshodné celkem",bad+" ks");field(total,"Zapsal/a",profile.osobni_cislo);
- const mat=node("section",host,"","panel");node("h2",mat,"Výdej materiálu");
- if(detail.vydaje.length)table(mat,["Tavba","Tyče","Os. číslo","Datum"],detail.vydaje.map(v=>[v.detail?.tavba,v.pocet,v.osobni_cislo,stamp(v.at)]));
- if(t.stav!=="ukonceno"){
-  materialInfo(s,detail.materialy,mat);
-  if(detail.materialy.length){
-   const f=node("form",mat),l=node("label",f,"Šarže materiálu"),sel=node("select",l);
-   for(const m of detail.materialy){const op=node("option",sel,fmt(m.tavba)+" · "+fmt(m.jakost)+" · "+m.delka_mm+" mm · volné "+m.dostupne);op.value=m.id}
-   const qty=input(f,"Počet vydaných tyčí","number","",{min:1,step:1,required:true});
-   const hint=node("p",f,"","muted");
-   function suggest(){const m=detail.materialy.find(v=>String(v.id)===sel.value),per=pieces(s,Number(m?.delka_mm));
-    const need=per?Math.ceil(Number(s.mnozstvi)/per):0;qty.max=m?.dostupne||0;qty.value=need?Math.min(need,Math.floor(m.dostupne)):"";
-    hint.textContent=per?"Z jedné tyče přibližně "+per+" ks. Pro plán přibližně "+need+" tyčí.":"Počet tyčí zadejte ručně."}
-   sel.onchange=suggest;suggest();
-   const b=node("button",f,"Potvrdit výdej ze skladu","primary");b.type="submit";let request=null;
-   f.onsubmit=async e=>{e.preventDefault();if(!confirm("Opravdu vydat "+qty.value+" tyčí ze skladu na "+t.cislo+"?"))return;
-    request??=crypto.randomUUID();await act("vydat",{id:t.id,material_id:Number(sel.value),pocet:Number(qty.value),request_id:request})};
-  }
- }
+ const mat=node("section",host,"","panel");node("h2",mat,"Materiál ze skladu");
+ if(detail.vydaje.length)table(mat,["Tavba","Odebráno","Os. číslo","Datum"],detail.vydaje.map(v=>[v.detail?.tavba,v.pocet,v.osobni_cislo,stamp(v.at)]));
+ else node("p",mat,"Čeká na výdej ve skladu materiálu na číslo "+t.cislo+".","muted");
  if(t.stav==="vydano"){
-  const sec=node("section",host,"","panel");node("h2",sec,"Potvrzení prvního kusu");node("p",sec,"Seřizovač potvrzuje shodný první kus svým osobním číslem.","muted");
+  const sec=node("section",host,"","panel");node("h2",sec,"Potvrzení prvního kusu");node("p",sec,"Materiál byl vydán ve skladu. Seřizovač potvrzuje shodný první kus svým osobním číslem.","muted");
   button(sec,"Potvrdit první shodný kus · "+profile.osobni_cislo,()=>{if(confirm("Potvrzujete, že první kus je shodný?"))act("prvni_kus",{id:t.id})},"primary");
  }
  if(t.stav==="vyroba"){
@@ -171,34 +181,7 @@ function renderDetail(){
  else node("p",logs,"Zatím bez zápisů.","muted");
  const hist=node("section",host,"","panel");node("h2",hist,"Historie");
  table(hist,["Čas","Událost","Os. číslo"],detail.historie.map(h=>[stamp(h.at),({vytvoreno:"Vytvořeno",vydano:"Materiál vydán",prvni_kus_shodny:"První kus potvrzen",zapis:"Zápis směny",ukonceno:"Ukončeno"})[h.akce]||h.akce,h.osobni_cislo]));
- if(good>0){
-  const pr=node("section",host,"","panel");node("h2",pr,"Štítky shodných výrobků");
-  const per=input(pr,"Kusů na přepravku","number",Number(s.kltv)||"",{min:1,step:1});
-  button(pr,"Vytisknout štítky",()=>{const n=Number(per.value);if(!Number.isSafeInteger(n)||n<1||Math.ceil(good/n)>500){msg("Zkontrolujte počet kusů na přepravku (nejvýše 500 štítků).",true);return}printLabels(n,good)});
- }
 }
-function printTraveler(){
- const a=$("printArea");a.replaceChildren();const t=detail.pruvodka,s=detail.snapshot;
- node("div",a,"PRŮVODKA ZAKÁZKY","print-title");
- table(a,["Zakázka","Termín","Výkres","Výkres zákazníka"],[[t.cislo,date(s.termin),s.vykres,s.vykres_zakaznika]]);
- table(a,["Stroj","Seřízení h","Čas s/ks","Přepravka","Plán ks"],[[s.stroj,s.hodiny,s.sekundy,s.prepravka+" · "+fmt(s.kltv),s.mnozstvi]]);
- table(a,["Materiál vydal","Datum","SMKH","Tavba","Tyče"],detail.vydaje.map(v=>[v.osobni_cislo,stamp(v.at),s.smkh,v.detail?.tavba,v.pocet]));
- node("p",a,"První kus potvrzen: "+stamp(t.prvni_kus_at));
- table(a,["Datum","Os. číslo","Směna","Neshodné","Shodné"],detail.zapisy.map(z=>[date(z.datum),z.osobni_cislo,shifts[z.smena],z.neshodne,z.shodne]));
- doPrint();
-}
-function printLabels(per,total){
- const a=$("printArea");a.replaceChildren();const grid=node("div",a,"","labels"),s=detail.snapshot,t=detail.pruvodka;
- const heat=[...new Set(detail.vydaje.map(v=>v.detail?.tavba).filter(Boolean))].join(", ");
- for(let left=total;left>0;left-=per){
-  const l=node("div",grid,"","label-print");node("b",l,"SHODNÝ VÝROBEK");
-  node("p",l,"Zakázka: "+t.cislo);node("p",l,"Výkres: "+fmt(s.vykres));node("p",l,"Č. v. zákazníka: "+fmt(s.vykres_zakaznika));
-  node("p",l,"Přepravka "+s.prepravka+" · "+Math.min(left,per)+" kusů");node("p",l,"Atest / tavba: "+(heat||"________"));
-  node("p",l,"Datum: ______  Os. číslo: ______  Podpis: ______");
-  node("div",l,"Operace  10 · 20 · 30 · 40 · 50 · 60 · 70 · 80 · K","ops");
- }doPrint();
-}
-function doPrint(){window.print()}
 supabaseClient.auth.onAuthStateChange(e=>{if(e==="SIGNED_OUT")location.replace("login.html")});
 async function start(){
  try{
@@ -209,5 +192,24 @@ async function start(){
   profile=p;document.body.style.display="block";await loadList();
  }catch(e){document.body.style.display="block";msg(e.message,true)}
 }
+let refreshing=false;
+async function syncSelected(){
+ if(document.hidden||busy||refreshing||mode!=="active"||!selected||!detail?.pruvodka)return;
+ const id=selected.id;refreshing=true;
+ try{
+  const fresh=await api("detail",{id});
+  if(busy||mode!=="active"||selected?.id!==id||detail?.pruvodka?.id!==id)return;
+  if(JSON.stringify(fresh)===JSON.stringify(detail))return;
+  const form=$("detail").querySelector("form");
+  const values=form?Array.from(form.elements).map(e=>[e.name||e.type,e.value]):[];
+  detail=fresh;renderDetail();
+  const next=$("detail").querySelector("form");
+  if(next&&form){Array.from(next.elements).forEach((e,i)=>{if(values[i]&&e.tagName!=="BUTTON")e.value=values[i][1]})}
+  await loadList();
+ }catch(e){console.warn("Načtení průvodky se nezdařilo.",e)}finally{refreshing=false}
+}
+setInterval(syncSelected,60000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncSelected()});
+window.addEventListener("focus",syncSelected);
 start();
 </script></body></html>
